@@ -252,6 +252,7 @@ export default function AddEmployeeModal({ open, onClose, onEmployeeCreated }) {
     };
 
     const handleCreateUser = async () => {
+        if (userCreateLoading) return;
         setUserCreateLoading(true);
         setUserCreateError("");
 
@@ -692,7 +693,7 @@ export default function AddEmployeeModal({ open, onClose, onEmployeeCreated }) {
                                 </div>
                             </div>
 
-                            <div className="p-6 space-y-5">
+                            <div className="p-6 space-y-4">
                                 {userCreateError && (
                                     <div className="p-4 bg-red-50 border-l-4 border-red-500 text-red-700 rounded-lg">
                                         <p className="text-sm font-medium">{userCreateError}</p>
@@ -719,31 +720,35 @@ export default function AddEmployeeModal({ open, onClose, onEmployeeCreated }) {
                                     />
                                 </div>
 
-                                <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 flex items-center justify-between">
-                                    <div className="flex items-center gap-2">
-                                        <svg className="w-4 h-4 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-                                        <span className="text-xs font-bold text-amber-900">Default Password</span>
-                                    </div>
-                                    <code className="px-2.5 py-1 bg-white border border-amber-300 rounded text-xs font-bold text-amber-900 font-mono">emp123</code>
-                                </div>
-
                                 {userCreated ? (
-                                    <div className="bg-emerald-500 text-white rounded-lg p-4 flex items-center gap-3">
-                                        <svg className="w-5 h-5 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 6L9 17l-5-5"></path></svg>
-                                        <span className="text-sm font-bold">Account Created Successfully!</span>
+                                    <div className="bg-emerald-500 text-white rounded-lg p-4 flex items-start gap-3">
+                                        <svg className="w-5 h-5 flex-shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 6L9 17l-5-5"></path></svg>
+                                        <span className="text-sm font-bold break-words">
+                                            Account Created Successfully! Password sent to {userForm.email}.
+                                        </span>
                                     </div>
                                 ) : (
                                     <div className="space-y-3 pt-2">
                                         <button
+                                            type="button"
                                             onClick={handleCreateUser}
                                             disabled={userCreateLoading}
-                                            className="w-full py-3 bg-brand-blue-dark text-white rounded-lg font-bold text-sm hover:bg-brand-blue-dark/90 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-brand-blue/20"
+                                            className="w-full py-3 bg-brand-blue-dark text-white rounded-lg font-bold text-sm hover:bg-brand-blue-dark/90 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-brand-blue/20 flex items-center justify-center gap-2"
                                         >
-                                            {userCreateLoading ? "Creating Account..." : "Confirm & Create Account"}
+                                            {userCreateLoading ? (
+                                                <>
+                                                    <svg className="animate-spin w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" opacity="0.25"></circle><path d="M4 12a8 8 0 018-8" opacity="0.75"></path></svg>
+                                                    Creating Account...
+                                                </>
+                                            ) : (
+                                                "Confirm & Create Account"
+                                            )}
                                         </button>
                                         <button
+                                            type="button"
                                             onClick={() => { setShowUserPopup(false); setUserCreateError(""); }}
-                                            className="w-full py-2 text-xs font-bold text-gray-500 hover:text-brand-text transition-all flex items-center justify-center gap-1"
+                                            disabled={userCreateLoading}
+                                            className="w-full py-2 text-xs font-bold text-gray-500 hover:text-brand-text transition-all flex items-center justify-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
                                         >
                                             <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
                                             Back to Company Details
