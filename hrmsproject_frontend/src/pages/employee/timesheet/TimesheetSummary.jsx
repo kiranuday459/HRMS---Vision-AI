@@ -5,6 +5,7 @@ const statusBadgeClass = (status) => {
     if (status === 'APPROVED') return 'bg-emerald-50 text-emerald-700';
     if (status === 'REJECTED') return 'bg-red-50 text-red-700';
     if (status === 'NOT_FILLED') return 'bg-slate-100 text-slate-600';
+    if (status === 'DRAFT') return 'bg-indigo-50 text-indigo-700';
     return 'bg-amber-50 text-amber-700'; // any pending state
 };
 
@@ -19,6 +20,9 @@ const TimesheetSummary = ({ weeks, onSelectWeek }) => {
 
         if (statusFilter === 'Not Filled') {
             return rawStatus === 'NOT_FILLED' || label === 'not filled';
+        }
+        if (statusFilter === 'Draft') {
+            return rawStatus === 'DRAFT' || label === 'draft';
         }
         if (statusFilter === 'Approved') {
             return rawStatus === 'APPROVED' || label.startsWith('approved');
@@ -39,11 +43,11 @@ const TimesheetSummary = ({ weeks, onSelectWeek }) => {
     });
 
     return (
-        <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <div className="space-y-2 animate-in fade-in slide-in-from-bottom-4 duration-500">
             {/* Compact guidelines + status filter on a single row */}
-            <div className="bg-white px-4 py-3 rounded-xl border-[0.5px] border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="bg-white px-4 py-2 rounded-xl border-[0.5px] border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-baseline gap-2 min-w-0">
-                    <span className="text-[11px] font-bold text-slate-400 uppercase tracking-[0.15em] shrink-0">Guidelines</span>
+                    {/* <span className="text-[11px] font-bold text-slate-400 uppercase tracking-[0.15em] shrink-0">Guidelines</span> */}
                     <span className="text-xs text-slate-500 truncate">Submit timesheets before the deadline. Approved timesheets cannot be edited.</span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -55,6 +59,7 @@ const TimesheetSummary = ({ weeks, onSelectWeek }) => {
                     >
                         <option value="All">All</option>
                         <option value="Not Filled">Not Filled</option>
+                        <option value="Draft">Draft</option>
                         <option value="Pending approval from Reporting Manager">Pending approval from Reporting Manager</option>
                         <option value="Pending approval from HR">Pending approval from HR</option>
                         <option value="Pending approval from Admin">Pending approval from Admin</option>
@@ -65,7 +70,7 @@ const TimesheetSummary = ({ weeks, onSelectWeek }) => {
             </div>
 
             {/* Week cards */}
-            <div className="space-y-3 max-h-[480px] overflow-y-auto pr-1 custom-scrollbar">
+            <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1 custom-scrollbar">
                 {filteredWeeks.map((week, index) => {
                     const total = week.billableHrs + week.nonBillableHrs + week.timeOffHrs;
                     const cols = [
@@ -78,7 +83,7 @@ const TimesheetSummary = ({ weeks, onSelectWeek }) => {
                         <div
                             key={index}
                             onClick={() => onSelectWeek(week)}
-                            className="bg-white rounded-xl border-[0.5px] border-slate-200 hover:border-slate-300 hover:shadow-sm transition-all duration-200 cursor-pointer p-4 md:p-5"
+                            className="bg-white rounded-xl border-[0.5px] border-slate-200 hover:border-slate-300 hover:shadow-sm transition-all duration-200 cursor-pointer p-3 md:p-3"
                         >
                             {/* Header row: week range + status badge */}
                             <div className="flex items-center justify-between gap-3">
@@ -89,7 +94,7 @@ const TimesheetSummary = ({ weeks, onSelectWeek }) => {
                             </div>
 
                             {/* Hours grid: 4 columns */}
-                            <div className="grid grid-cols-4 divide-x divide-slate-100 border-t border-slate-100 mt-4 pt-4">
+                            <div className="grid grid-cols-4 divide-x divide-slate-100 border-t border-slate-100 mt-2 pt-2">
                                 {cols.map((c, i) => (
                                     <div key={i} className="px-3 first:pl-0">
                                         <p className="text-[11px] uppercase tracking-wide text-slate-400">{c.label}</p>

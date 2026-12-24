@@ -6,6 +6,7 @@ import Sidebar from "../../components/Sidebar";
 import { getHrNavItems } from "../../utils/hrNav";
 import { getRmNavItems } from "../../utils/rmNav";
 import api from "../../utils/api";
+import { enforceFourDigitYear } from "../../utils/dateUtils";
 import NotificationComponent from "../../components/NotificationComponent";
 import DocumentPreviewModal from "../../components/DocumentPreviewModal";
 import { generateEmployeeProfilePDF } from "../../utils/employeePdfGenerator";
@@ -24,7 +25,8 @@ import {
     sanitizePAN,
     sanitizePassport,
     EMERGENCY_RELATIONSHIPS,
-    validateEmergencyRelationship
+    validateEmergencyRelationship,
+    validateFileUpload
 } from "../../utils/formValidation";
 import { FormFieldError, CharacterCounter } from "../../components/FormValidation";
 import "../../styles/formValidation.css";
@@ -247,6 +249,7 @@ export default function EmployeeProfile() {
           lastName: data.lastName || "",
           photoUrl: data.photoPath || "",
           joiningDate: data.joiningDate || "",
+          endDate: data.endDate || "",
         });
 
         // Populate documents
@@ -495,8 +498,9 @@ export default function EmployeeProfile() {
   const handleFileUpload = async (category, event, isFixed = false) => {
     const file = event.target.files[0];
     if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        alert("File size exceeds 5MB limit. Please select a file smaller than 5MB.");
+      const validation = validateFileUpload(file);
+      if (!validation.isValid) {
+        alert(validation.error);
         event.target.value = null;
         return;
       }
@@ -656,6 +660,7 @@ export default function EmployeeProfile() {
           corporateEmail: form.companyMail || null,
           oryfolksId: form.companyId || null,
           joiningDate: form.joiningDate || null,
+          endDate: form.endDate || null,
         };
 
         const res = await api(`/api/employees/${id}`, {
@@ -753,7 +758,7 @@ export default function EmployeeProfile() {
           <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-center gap-6">
               <div>
-                <h1 className="text-3xl font-bold text-brand-text">
+                <h1 className="text-2xl font-bold text-brand-text">
                   {employee ? `${employee.firstName} ${employee.lastName}` : "Candidate Profile"}
                 </h1>
                 <p className="text-brand-text/60 font-medium tracking-tight mt-1">
@@ -896,7 +901,7 @@ export default function EmployeeProfile() {
                       </label>
                     )}
                   </div>
-                  <h2 className="mt-3 text-[18px] font-medium text-brand-text leading-tight">{employee?.firstName} {employee?.lastName}</h2>
+                  <h2 className="mt-3 w-full text-[18px] font-medium text-brand-text leading-tight break-words">{employee?.firstName} {employee?.lastName}</h2>
                   <p className="text-[13px] text-brand-text/50 mt-0.5">{form.role || employee?.designation || "Designation"}</p>
                   <span className="mt-2 inline-flex items-center px-2.5 py-1 rounded-full bg-brand-blue/10 text-brand-blue text-[11px] font-semibold">{viewedRoleBadge}</span>
                 </div>
@@ -924,9 +929,9 @@ export default function EmployeeProfile() {
             {/* Main Content Area */}
             <div className="lg:col-span-3">
               <div className="bg-white rounded-2xl shadow-sm border border-black/5 overflow-hidden">
-                <div className="flex flex-wrap items-center justify-between gap-3 px-6 lg:px-8 py-5 border-b border-gray-100">
+                {/* <div className="flex flex-wrap items-center justify-between gap-3 px-6 lg:px-8 py-5 border-b border-gray-100">
                   <h2 className="text-base font-semibold text-brand-text">{activeSectionLabel}</h2>
-                </div>
+                </div> */}
                 <div className={`p-8 ${editing ? 'profile-editing' : ''}`}>
                   {activeSection === 'personal' && (
                     <div className="space-y-8">
@@ -954,6 +959,7 @@ export default function EmployeeProfile() {
                           { label: 'Company ID', name: 'companyId', placeholder: 'Enter company ID' },
                           { label: 'Corporate Email', name: 'companyMail', placeholder: 'Enter corporate email' },
                           { label: 'Joining Date', name: 'joiningDate', type: 'date', placeholder: 'Select joining date' },
+                          { label: 'End Date', name: 'endDate', type: 'date', placeholder: 'Select end date' },
                           { label: 'Personal Email', name: 'personalEmail', placeholder: 'Enter personal email' },
                           { label: 'Mobile No', name: 'mobile', placeholder: 'Enter mobile number' },
                           { label: 'Date of Birth', name: 'dob', type: 'date', placeholder: 'Select date of birth' },
@@ -964,7 +970,7 @@ export default function EmployeeProfile() {
                           { label: 'PAN No', name: 'pan', placeholder: 'Enter PAN number' },
                           { label: 'Passport No', name: 'passport', placeholder: 'Enter passport number' },
                         ].map((field) => {
-                          const isAdminField = ['role', 'companyId', 'companyMail', 'joiningDate'].includes(field.name);
+                          const isAdminField = ['role', 'companyId', 'companyMail', 'joiningDate', 'endDate'].includes(field.name);
                           const isDisabled = !editing || (userRole === 'HR' && isAdminField);
                           const isDropdown = ['gender', 'maritalStatus'].includes(field.name);
                           const maxLengths = { aadhar: 12, pan: 10, passport: 9 };
@@ -1201,11 +1207,11 @@ export default function EmployeeProfile() {
                               </div>
                               <div className="space-y-1">
                                 <label className="text-[10px] font-bold text-brand-text/30 uppercase tracking-widest">Start Date</label>
-                                <input type="month" value={exp.startDate || ''} onChange={(e) => handleEmploymentChange(idx, 'startDate', e.target.value)} disabled={!editing} className="w-full bg-white border-none rounded-lg px-3 py-2 text-sm font-bold text-brand-text" />
+                                <input type="month" value={exp.startDate || ''} onChange={(e) => handleEmploymentChange(idx, 'startDate', enforceFourDigitYear(e.target.value))} disabled={!editing} className="w-full bg-white border-none rounded-lg px-3 py-2 text-sm font-bold text-brand-text" />
                               </div>
                               <div className="space-y-1">
                                 <label className="text-[10px] font-bold text-brand-text/30 uppercase tracking-widest">End Date</label>
-                                <input type="month" value={exp.endDate || ''} onChange={(e) => handleEmploymentChange(idx, 'endDate', e.target.value)} disabled={!editing} className="w-full bg-white border-none rounded-lg px-3 py-2 text-sm font-bold text-brand-text" />
+                                <input type="month" value={exp.endDate || ''} onChange={(e) => handleEmploymentChange(idx, 'endDate', enforceFourDigitYear(e.target.value))} disabled={!editing} className="w-full bg-white border-none rounded-lg px-3 py-2 text-sm font-bold text-brand-text" />
                               </div>
                               <div className="md:col-span-2 space-y-1">
                                 <label className="text-[10px] font-bold text-brand-text/30 uppercase tracking-widest">Employer Address</label>
@@ -1256,13 +1262,20 @@ export default function EmployeeProfile() {
                                       </svg>
                                     </button>
                                   ) : (
-                                    <label className="cursor-pointer text-brand-text/60 hover:text-brand-yellow p-1.5 rounded-lg hover:bg-gray-100 transition-all" title="Upload Document">
+                                    <label
+                                      className={`p-1.5 rounded-lg transition-all ${
+                                        editing
+                                          ? "cursor-pointer text-brand-text/60 hover:text-brand-yellow hover:bg-gray-100"
+                                          : "cursor-not-allowed text-gray-300 opacity-50 pointer-events-none"
+                                      }`}
+                                      title={editing ? "Upload Document" : "Click Edit Profile to enable upload"}
+                                    >
                                       <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                                         <polyline points="17 8 12 3 7 8"></polyline>
                                         <line x1="12" y1="3" x2="12" y2="15"></line>
                                       </svg>
-                                      <input type="file" className="hidden" onChange={(e) => handleFileUpload(edu.id, e, true)} accept=".pdf,.doc,.docx,.zip,.jpg,.jpeg,.png" />
+                                      <input type="file" className="hidden" disabled={!editing} onChange={(e) => handleFileUpload(edu.id, e, true)} accept=".pdf,.doc,.docx,.zip,.jpg,.jpeg,.png" />
                                     </label>
                                   )}
                                 </div>
@@ -1295,14 +1308,19 @@ export default function EmployeeProfile() {
                                     </div>
                                   </div>
                                 ) : (
-                                  <label className="w-full h-full flex flex-col items-center justify-center text-center p-2 cursor-pointer hover:bg-gray-100/60 transition-all">
+                                  <label
+                                    className={`w-full h-full flex flex-col items-center justify-center text-center p-2 transition-all ${
+                                      editing ? "cursor-pointer hover:bg-gray-100/60" : "cursor-not-allowed opacity-60 pointer-events-none"
+                                    }`}
+                                    title={editing ? "Upload Document" : "Click Edit Profile to enable upload"}
+                                  >
                                     <svg className="w-5 h-5 text-brand-text/30 mb-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
                                       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                                       <polyline points="14 2 14 8 20 8"></polyline>
                                     </svg>
                                     <span className="text-[10px] font-bold text-brand-text/60">PDF, DOC, DOCX, ZIP, JPG, JPEG, PNG</span>
                                     <span className="text-[9px] font-medium text-brand-text/40 mt-0.5">Max file size ≤ 5MB</span>
-                                    <input type="file" className="hidden" onChange={(e) => handleFileUpload(edu.id, e, true)} accept=".pdf,.doc,.docx,.zip,.jpg,.jpeg,.png" />
+                                    <input type="file" className="hidden" disabled={!editing} onChange={(e) => handleFileUpload(edu.id, e, true)} accept=".pdf,.doc,.docx,.zip,.jpg,.jpeg,.png" />
                                   </label>
                                 )}
                               </div>
@@ -1326,13 +1344,20 @@ export default function EmployeeProfile() {
                                     </svg>
                                   </button>
                                 ) : (
-                                  <label className="cursor-pointer text-brand-text/60 hover:text-brand-yellow p-1.5 rounded-lg hover:bg-gray-100 transition-all" title="Upload Document">
+                                  <label
+                                    className={`p-1.5 rounded-lg transition-all ${
+                                      editing
+                                        ? "cursor-pointer text-brand-text/60 hover:text-brand-yellow hover:bg-gray-100"
+                                        : "cursor-not-allowed text-gray-300 opacity-50 pointer-events-none"
+                                    }`}
+                                    title={editing ? "Upload Document" : "Click Edit Profile to enable upload"}
+                                  >
                                     <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                       <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                                       <polyline points="17 8 12 3 7 8"></polyline>
                                       <line x1="12" y1="3" x2="12" y2="15"></line>
                                     </svg>
-                                    <input type="file" className="hidden" onChange={(e) => handleFileUpload('educational', e)} accept=".pdf,.doc,.docx,.zip,.jpg,.jpeg,.png" />
+                                    <input type="file" className="hidden" disabled={!editing} onChange={(e) => handleFileUpload('educational', e)} accept=".pdf,.doc,.docx,.zip,.jpg,.jpeg,.png" />
                                   </label>
                                 )}
                               </div>
@@ -1394,14 +1419,19 @@ export default function EmployeeProfile() {
                                   </div>
                                 )
                               ) : (
-                                <label className="w-full h-full flex flex-col items-center justify-center text-center p-2 cursor-pointer hover:bg-gray-100/60 transition-all" title="Upload Document">
+                                <label
+                                  className={`w-full h-full flex flex-col items-center justify-center text-center p-2 transition-all ${
+                                    editing ? "cursor-pointer hover:bg-gray-100/60" : "cursor-not-allowed opacity-60 pointer-events-none"
+                                  }`}
+                                  title={editing ? "Upload Document" : "Click Edit Profile to enable upload"}
+                                >
                                   <svg className="w-5 h-5 text-brand-text/30 mb-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
                                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                                     <polyline points="14 2 14 8 20 8"></polyline>
                                   </svg>
                                   <span className="text-[10px] font-bold text-brand-text/60">PDF, DOC, DOCX, ZIP, JPG, JPEG, PNG</span>
                                   <span className="text-[9px] font-medium text-brand-text/40 mt-0.5">Max file size ≤ 5MB</span>
-                                  <input type="file" className="hidden" onChange={(e) => handleFileUpload('educational', e)} accept=".pdf,.doc,.docx,.zip,.jpg,.jpeg,.png" />
+                                  <input type="file" className="hidden" disabled={!editing} onChange={(e) => handleFileUpload('educational', e)} accept=".pdf,.doc,.docx,.zip,.jpg,.jpeg,.png" />
                                 </label>
                               )}
                             </div>
@@ -1416,10 +1446,17 @@ export default function EmployeeProfile() {
                               <h3 className="text-xl font-bold text-brand-text capitalize">{cat} Certifications</h3>
                               <p className="text-xs text-brand-text/40 font-medium whitespace-nowrap overflow-hidden text-ellipsis">Manage {cat} certificates</p>
                             </div>
-                            <label className="cursor-pointer bg-brand-blue-dark text-white px-4 py-2 rounded-xl text-xs font-bold hover:bg-brand-blue-hover transition-all flex items-center gap-2" title="Upload Document">
+                            <label
+                              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+                                editing
+                                  ? "cursor-pointer bg-brand-blue-dark text-white hover:bg-brand-blue-hover"
+                                  : "cursor-not-allowed bg-gray-300 text-gray-500 opacity-60 pointer-events-none"
+                              }`}
+                              title={editing ? "Upload Document" : "Click Edit Profile to enable upload"}
+                            >
                               <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                              Upload
-                              <input type="file" className="hidden" onChange={(e) => handleFileUpload(cat, e)} accept=".pdf,.doc,.docx,.zip,.jpg,.jpeg,.png" />
+                              Upload New
+                              <input type="file" className="hidden" disabled={!editing} onChange={(e) => handleFileUpload(cat, e)} accept=".pdf,.doc,.docx,.zip,.jpg,.jpeg,.png" />
                             </label>
                           </div>
                           {editing && <p className="text-[9px] font-medium text-brand-text/40 mb-5 -mt-2">Supported: PDF, DOC, DOCX, ZIP, JPG, JPEG, PNG (Max 5MB)</p>}
@@ -1450,14 +1487,16 @@ export default function EmployeeProfile() {
                                     >
                                       <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                                     </button>
-                                    <button
-                                      type="button"
-                                      onClick={(e) => { e.stopPropagation(); removeFile(cat, idx); }}
-                                      className="bg-red-500/80 hover:bg-red-500 text-white p-2 rounded-lg transition-colors"
-                                      title="Delete"
-                                    >
-                                      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                                    </button>
+                                    {editing && (
+                                      <button
+                                        type="button"
+                                        onClick={(e) => { e.stopPropagation(); removeFile(cat, idx); }}
+                                        className="bg-red-500/80 hover:bg-red-500 text-white p-2 rounded-lg transition-colors"
+                                        title="Delete"
+                                      >
+                                        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                                      </button>
+                                    )}
                                   </div>
                                 </div>
                               </div>
@@ -1477,7 +1516,7 @@ export default function EmployeeProfile() {
                     <div className="space-y-8">
                       <div className="mb-6">
                         <h3 className="text-xl font-bold text-brand-text">Leave Balance</h3>
-                        <p className="text-xs text-brand-text/40 font-medium">Currently available leaves for this employee</p>
+                        <p className="text-xs text-brand-text/40 font-small">Currently available leaves for this employee</p>
                       </div>
 
                       {fetchingBalance ? (
@@ -1523,9 +1562,9 @@ export default function EmployeeProfile() {
                                     <div className={`${leave.color} w-3 h-3 rounded-full shadow-sm`}></div>
                                   </div>
                                   <div className="flex items-end justify-between">
-                                    <div>
+                                    <div className="flex items-baseline flex-wrap gap-x-1.5">
                                       <span className="text-3xl font-bold text-brand-text">{left.toFixed(2)}</span>
-                                      <span className="text-xs font-bold text-brand-text/40 ml-1">Days left</span>
+                                      <span className="text-xs font-bold text-brand-text/40">Days left</span>
                                     </div>
                                     <div className="text-right">
                                       <p className="text-[10px] font-bold text-brand-text/30 uppercase tracking-widest">

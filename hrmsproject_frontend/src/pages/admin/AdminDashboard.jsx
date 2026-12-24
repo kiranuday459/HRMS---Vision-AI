@@ -10,7 +10,7 @@ import AssignEmployeeToHrModal from "../../components/AssignEmployeeToHrModal";
 import AssignEmployeeToClientProjectModal from "../../components/AssignEmployeeToClientProjectModal";
 import MetricCard from "../../components/MetricCard";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend, Label } from 'recharts';
-import { Calendar as CalendarIconSVG, Eye, ShieldCheck } from "lucide-react";
+import { Calendar as CalendarIconSVG, Eye, ShieldCheck, Search } from "lucide-react";
 import YearlyHolidayCalendar from "../common/YearlyHolidayCalendar";
 import LeaveDetailsModal from "../../components/LeaveDetailsModal";
 import { formatLeaveDuration } from "../../utils/leaveDuration";
@@ -75,8 +75,8 @@ function HRTeamDisplay() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h2 className="text-[11px] font-black uppercase tracking-[0.2em] text-brand-text/40">HR Team &amp; Assigned Employees</h2>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <h2 className="text-[11px] font-black uppercase tracking-[0.2em] px-6 text-brand-text/40">HR Team &amp; Assigned Employees</h2>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 px-4">
         {hrTeams.map((hr) => {
           const hrDisabled = hr.status === 'INACTIVE' || hr.status === 'DISABLED';
           return (
@@ -437,9 +437,12 @@ export default function AdminDashboard() {
         fetchLeaveRequests();
       } else {
         const json = await response.json().catch(() => ({}));
-        toast.error(json.message || 'Failed to reject leave');
+        return json.message || 'Failed to reject leave';
       }
-    } catch (error) { console.error(error); }
+    } catch (error) {
+      console.error(error);
+      return error?.message || 'Failed to reject leave';
+    }
   };
 
   return (
@@ -449,81 +452,27 @@ export default function AdminDashboard() {
 
         <main className="flex-1 flex flex-col min-w-0">
           <header className="sticky top-0 z-30 bg-white py-4 px-4 md:px-6 flex flex-wrap items-center justify-between shadow-sm border-b border-[#E3E8EF] w-full">
-            {activeTab === "leave-requests" ? (
-                <div className="flex items-center md:gap-16 gap-6">
-                  <div className="hidden sm:block">
-                    <h1 className="text-xl font-black text-[#2C2C2A] tracking-tight whitespace-nowrap">Leave Records</h1>
-                    <p className="text-[9px] font-black text-[#888780] uppercase tracking-[0.2em] mt-0.5 whitespace-nowrap">Enterprise Management</p>
-                  </div>
-                  <div className="flex flex-col sm:flex-row items-center gap-2">
-                    <div className="relative group w-full sm:w-48 md:w-64">
-                      <input
-                        type="text"
-                        placeholder="Search by employee name..."
-                        value={leaveSearch}
-                        onChange={(e) => setLeaveSearch(e.target.value)}
-                        className="w-full h-[38px] bg-[#F4F6FA] border border-[#E3E8EF] focus:border-brand-yellow rounded-xl px-4 pl-9 text-xs font-bold text-[#2C2C2A] outline-none transition-all"
-                      />
-                      <svg className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#888780]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                      </svg>
-                    </div>
-                    <div className="flex bg-bg-slate/50 p-1 rounded-xl">
-                      {["ALL", "MANAGERS", "HR"].map((role) => (
-                        <button
-                          key={role}
-                          onClick={() => setLeaveRoleFilter(role)}
-                          className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all ${leaveRoleFilter === role ? "bg-brand-blue-dark text-white shadow-md" : "text-brand-text/40 hover:text-brand-text hover:bg-white"}`}
-                        >
-                          {role}
-                        </button>
-                      ))}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <label htmlFor="admin-leave-status-filter" className="text-[10px] font-black uppercase tracking-[0.2em] text-brand-text/50">Status</label>
-                      <select
-                        id="admin-leave-status-filter"
-                        value={leaveStatusFilter}
-                        onChange={(e) => setLeaveStatusFilter(e.target.value)}
-                        className="h-[38px] rounded-xl border border-[#E3E8EF] bg-white px-3 text-xs font-bold text-brand-text outline-none focus:ring-2 focus:ring-brand-blue/10 shadow-sm"
-                      >
-                        <option>All</option>
-                        <option>Pending</option>
-                        <option>Approved</option>
-                        <option>Rejected</option>
-                      </select>
-                    </div>
-                  </div>
+            <div className="flex items-center gap-3 md:gap-6">
+              <div className="w-10 h-10 md:w-11 md:h-11 bg-brand-blue/5 rounded-lg md:rounded-xl flex items-center justify-center border border-brand-blue/10 shadow-sm overflow-hidden text-xs md:text-sm font-black text-brand-text">
+                {JSON.parse(localStorage.getItem("user"))?.firstName?.[0] || "A"}
+              </div>
+              <div>
+                <h1 className="text-lg md:text-xl font-black text-brand-text tracking-tight">
+                  {activeTab === "leave-requests" ? "Leave Records" : activeTab === "hr-team" ? "HR Operations" : "Admin Dashboard"}
+                </h1>
+                <p className="hidden xs:block text-[8px] md:text-[10px] text-brand-text/40 uppercase font-black tracking-[0.2em] mt-0.5">
+                  {activeTab === "leave-requests" ? "Enterprise Management" : activeTab === "hr-team" ? "Human Capital Management System" : "Enterprise Infrastructure Control"}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 md:gap-3">
+              {activeTab === "dashboard" && (
+                <div>
+                  <ClientTimesheetSwitch />
                 </div>
-            ) : (
-              // ─── DEFAULT / HR BAR ───
-              <>
-                <div className="flex items-center gap-3 md:gap-6">
-                  <div className="w-10 h-10 md:w-11 md:h-11 bg-brand-blue/5 rounded-lg md:rounded-xl flex items-center justify-center border border-brand-blue/10 shadow-sm overflow-hidden text-xs md:text-sm font-black text-brand-text">
-                    {JSON.parse(localStorage.getItem("user"))?.firstName?.[0] || "A"}
-                  </div>
-                  <div>
-                    <h1 className="text-lg md:text-xl font-black text-brand-text tracking-tight">
-                      {activeTab === "hr-team" ? "HR Operations" : "Admin Dashboard"}
-                    </h1>
-                    <p className="hidden xs:block text-[8px] md:text-[10px] text-brand-text/40 uppercase font-black tracking-[0.2em] mt-0.5">
-                      {activeTab === "hr-team" ? "Human Capital Management System" : "Enterprise Infrastructure Control"}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 md:gap-3">
-                  {/* Sits in the title row rather than its own full-width banner. Wrapped in a
-                      plain div so the component's own `self-start` (meant for the column
-                      layouts on the employee/RM dashboards) doesn't top-align it here. */}
-                  {activeTab === "dashboard" && (
-                    <div>
-                      <ClientTimesheetSwitch />
-                    </div>
-                  )}
-                  {activeTab !== "hr-team" && <NotificationComponent />}
-                </div>
-              </>
-            )}
+              )}
+              {activeTab !== "hr-team" && <NotificationComponent />}
+            </div>
           </header>
 
           <div className="flex-1 p-4 overflow-y-auto md:overflow-hidden flex flex-col">
@@ -553,23 +502,23 @@ export default function AdminDashboard() {
                 </div>
                 {/* ROW 2 - Quick Actions | Workforce Pulse | Absence Monitor (3 equal columns) */}
                 <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-4 pb-2">
-                {/* Column 1 - Quick Actions (vertical stack) */}
-                <div className="bg-white/40 backdrop-blur-md rounded-[32px] p-5 border border-white/50 shadow-xl shadow-brand-blue/5 min-h-0 overflow-y-auto flex flex-col gap-4">
-                  <div className="flex flex-col shrink-0">
-                    <h3 className="text-brand-text text-xl font-black leading-tight tracking-tight">Quick Actions</h3>
-                    <p className="text-brand-text/20 text-[9px] font-bold uppercase tracking-[0.2em] mt-1">Administrative provision tools</p>
-                  </div>
-                  <div className="flex flex-col gap-3 w-full">
-                    <button onClick={() => handleQuickAction("add-employee")} className="group bg-white/90 hover:bg-brand-blue p-3 rounded-2xl flex items-center gap-3 transition-all duration-300 shadow-sm hover:shadow-xl border border-brand-blue/10 w-full">
-                      <div className="w-12 h-12 rounded-xl bg-brand-blue/5 flex items-center justify-center text-brand-text group-hover:bg-white/10 group-hover:text-white transition-colors">
-                        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5"><path d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" /></svg>
-                      </div>
-                      <div className="text-left">
-                        <p className="text-xs font-black text-brand-text uppercase tracking-widest group-hover:text-white leading-none">Add Employee</p>
-                        <p className="text-[10px] font-bold text-brand-text/30 uppercase tracking-widest mt-1.5 group-hover:text-white/40">New Entry</p>
-                      </div>
-                    </button>
-                    {/* <button onClick={() => handleQuickAction("create-hr")} className="group bg-white/90 hover:bg-emerald-500 p-4 rounded-2xl flex items-center gap-4 transition-all duration-300 shadow-sm hover:shadow-xl border border-emerald-500/10 flex-1">
+                  {/* Column 1 - Quick Actions (vertical stack) */}
+                  <div className="bg-white/40 backdrop-blur-md rounded-[32px] p-5 border border-white/50 shadow-xl shadow-brand-blue/5 min-h-0 overflow-y-auto flex flex-col gap-4">
+                    <div className="flex flex-col shrink-0">
+                      <h3 className="text-brand-text text-xl font-black leading-tight tracking-tight">Quick Actions</h3>
+                      <p className="text-brand-text/20 text-[9px] font-bold uppercase tracking-[0.2em] mt-1">Administrative provision tools</p>
+                    </div>
+                    <div className="flex flex-col gap-3 w-full">
+                      <button onClick={() => handleQuickAction("add-employee")} className="group bg-white/90 hover:bg-brand-blue p-3 rounded-2xl flex items-center gap-3 transition-all duration-300 shadow-sm hover:shadow-xl border border-brand-blue/10 w-full">
+                        <div className="w-12 h-12 rounded-xl bg-brand-blue/5 flex items-center justify-center text-brand-text group-hover:bg-white/10 group-hover:text-white transition-colors">
+                          <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5"><path d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" /></svg>
+                        </div>
+                        <div className="text-left">
+                          <p className="text-xs font-black text-brand-text uppercase tracking-widest group-hover:text-white leading-none">Add Employee</p>
+                          <p className="text-[10px] font-bold text-brand-text/30 uppercase tracking-widest mt-1.5 group-hover:text-white/40">New Entry</p>
+                        </div>
+                      </button>
+                      {/* <button onClick={() => handleQuickAction("create-hr")} className="group bg-white/90 hover:bg-emerald-500 p-4 rounded-2xl flex items-center gap-4 transition-all duration-300 shadow-sm hover:shadow-xl border border-emerald-500/10 flex-1">
                       <div className="w-12 h-12 rounded-xl bg-emerald-500/5 flex items-center justify-center text-emerald-500 group-hover:bg-white/10 group-hover:text-white transition-colors">
                         <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
                       </div>
@@ -578,26 +527,35 @@ export default function AdminDashboard() {
                         <p className="text-[10px] font-bold text-brand-text/30 uppercase tracking-widest mt-1.5 group-hover:text-white/40">Access Level</p>
                       </div>
                     </button> */}
-                    <button onClick={handleOpenReportingManagerModal} className="group bg-white/90 hover:bg-indigo-500 p-3 rounded-2xl flex items-center gap-3 transition-all duration-300 shadow-sm hover:shadow-xl border border-indigo-500/10 w-full">
-                      <div className="w-12 h-12 rounded-xl bg-indigo-500/5 flex items-center justify-center text-indigo-500 group-hover:bg-white/10 group-hover:text-white transition-colors">
-                        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5"><path d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
-                      </div>
-                      <div className="text-left">
-                        <p className="text-xs font-black text-brand-text uppercase tracking-widest group-hover:text-white leading-none">Add Reporting Manager</p>
-                        <p className="text-[10px] font-bold text-brand-text/30 uppercase tracking-widest mt-1.5 group-hover:text-white/40">Team Oversight</p>
-                      </div>
-                    </button>
-                    <button onClick={() => setIsAssignHrModalOpen(true)} className="group bg-white/90 hover:bg-brand-blue-dark p-3 rounded-2xl flex items-center gap-3 transition-all duration-300 shadow-sm hover:shadow-xl border border-brand-blue/10 w-full">
-                      <div className="w-12 h-12 rounded-xl bg-brand-blue/5 flex items-center justify-center text-brand-blue-dark group-hover:bg-white/10 group-hover:text-white transition-colors">
-                        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
-                      </div>
-                      <div className="text-left">
-                        <p className="text-xs font-black text-brand-text uppercase tracking-widest group-hover:text-white leading-none">Assign Employees to HR</p>
-                        <p className="text-[10px] font-bold text-brand-text/30 uppercase tracking-widest mt-1.5 group-hover:text-white/40">HR Routing</p>
-                      </div>
-                    </button>
+                      <button onClick={handleOpenReportingManagerModal} className="group bg-white/90 hover:bg-indigo-500 p-3 rounded-2xl flex items-center gap-3 transition-all duration-300 shadow-sm hover:shadow-xl border border-indigo-500/10 w-full">
+                        <div className="w-12 h-12 rounded-xl bg-indigo-500/5 flex items-center justify-center text-indigo-500 group-hover:bg-white/10 group-hover:text-white transition-colors">
+                          <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5"><path d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
+                        </div>
+                        <div className="text-left">
+                          <p className="text-xs font-black text-brand-text uppercase tracking-widest group-hover:text-white leading-none"> Assign Employees to RM</p>
+                          <p className="text-[10px] font-bold text-brand-text/30 uppercase tracking-widest mt-1.5 group-hover:text-white/40">Team Oversight</p>
+                        </div>
+                      </button>
+                      <button onClick={() => setIsAssignHrModalOpen(true)} className="group bg-white/90 hover:bg-brand-blue-dark p-3 rounded-2xl flex items-center gap-3 transition-all duration-300 shadow-sm hover:shadow-xl border border-brand-blue/10 w-full">
+                        <div className="w-12 h-12 rounded-xl bg-brand-blue/5 flex items-center justify-center text-brand-blue-dark group-hover:bg-white/10 group-hover:text-white transition-colors">
+                          <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
+                        </div>
+                        <div className="text-left">
+                          <p className="text-xs font-black text-brand-text uppercase tracking-widest group-hover:text-white leading-none">Assign Employees to HR</p>
+                          <p className="text-[10px] font-bold text-brand-text/30 uppercase tracking-widest mt-1.5 group-hover:text-white/40">HR Routing</p>
+                        </div>
+                      </button>
+                      <button onClick={() => navigate("/admin/deleted-employees")} className="group bg-white/90 hover:bg-red-500 p-3 rounded-2xl flex items-center gap-3 transition-all duration-300 shadow-sm hover:shadow-xl border border-red-400/10 w-full">
+                        <div className="w-12 h-12 rounded-xl bg-red-500/5 flex items-center justify-center text-red-400 group-hover:bg-white/10 group-hover:text-white transition-colors">
+                          <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                        </div>
+                        <div className="text-left">
+                          <p className="text-xs font-black text-brand-text uppercase tracking-widest group-hover:text-white leading-none">Deleted Employees</p>
+                          <p className="text-[10px] font-bold text-brand-text/30 uppercase tracking-widest mt-1.5 group-hover:text-white/40">Archive · Read-only</p>
+                        </div>
+                      </button>
+                    </div>
                   </div>
-                </div>
                   {/* Column 2 - Workforce Pulse */}
                   <div className="bg-white rounded-[32px] p-5 shadow-2xl shadow-brand-blue/5 border border-brand-blue/5 flex flex-col relative min-h-0 overflow-y-auto group">
                     <div className="absolute top-0 right-0 w-64 h-64 bg-brand-blue/[0.01] rounded-bl-full pointer-events-none" />
@@ -665,7 +623,7 @@ export default function AdminDashboard() {
                           const cells = [];
                           for (let i = 0; i < startingPadding; i++) {
                             const padDate = new Date(year, month, 1 - (startingPadding - i));
-                            if (padDate.getDay() !== 0 && padDate.getDay() !== 6) cells.push(<div key={`pad-${i}`} className="h-12 opacity-10 bg-bg-slate/5 border border-dashed border-brand-blue/5 rounded-xl" />);
+                            if (padDate.getDay() !== 0 && padDate.getDay() !== 6) cells.push(<div key={`pad-${i}`} className="h-[56px] min-h-[56px] rounded-2xl opacity-10 bg-bg-slate/5 border border-dashed border-brand-blue/5" />);
                           }
                           for (let day = 1; day <= daysInMonth; day++) {
                             const dateObj = new Date(year, month, day);
@@ -673,11 +631,36 @@ export default function AdminDashboard() {
                             const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
                             const isToday = new Date().toISOString().split('T')[0] === dateStr;
                             const onLeave = calendarData[dateStr] || [];
+                            const hasLeaves = onLeave.length > 0;
+                            const leaveText = onLeave.length === 1 ? "1 LEAVE" : `${onLeave.length} LEAVES`;
                             cells.push(
-                              <div key={day} onMouseEnter={(e) => onLeave.length > 0 && setHoveredLeaveData({ data: onLeave, rect: e.currentTarget.getBoundingClientRect() })} onMouseLeave={() => setHoveredLeaveData(null)}
-                                className={`h-12 rounded-xl border transition-all p-1.5 flex flex-col items-center justify-center relative group ${isToday ? "bg-brand-blue/5 border-brand-blue ring-2 ring-brand-blue/10" : ""} ${onLeave.length > 0 ? "bg-white border-brand-yellow/50 shadow-lg cursor-pointer" : "bg-bg-slate/30 border-transparent hover:bg-white hover:border-brand-blue/10"}`}>
-                                <span className="text-xs font-black text-brand-text">{day}</span>
-                                {onLeave.length > 0 && <div className="mt-0.5 px-1 py-0 bg-brand-blue/5 rounded"><span className="text-[6px] font-black text-brand-text">{onLeave.length} LEAVE</span></div>}
+                              <div
+                                key={day}
+                                onMouseEnter={(e) => hasLeaves && setHoveredLeaveData({ data: onLeave, rect: e.currentTarget.getBoundingClientRect() })}
+                                onMouseLeave={() => setHoveredLeaveData(null)}
+                                className={`h-[56px] min-h-[56px] rounded-2xl border transition-all p-1.5 flex flex-col items-center ${
+                                  hasLeaves ? "justify-start pt-1.5" : "justify-center"
+                                } relative group ${
+                                  isToday
+                                    ? "bg-brand-blue/5 border-brand-blue ring-2 ring-brand-blue/10 shadow-sm z-10"
+                                    : hasLeaves
+                                    ? "bg-white border-blue-200/80 shadow-sm cursor-pointer hover:border-blue-400 hover:shadow-md"
+                                    : "bg-bg-slate/30 border-transparent hover:bg-white hover:border-brand-blue/10"
+                                }`}
+                              >
+                                <span className={`text-xs font-black leading-none ${isToday ? "text-brand-blue" : "text-brand-text"}`}>
+                                  {day}
+                                </span>
+                                {hasLeaves && (
+                                  <>
+                                    <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#3B82F6]" />
+                                    <div className="mt-1 px-1.5 py-0.5 bg-slate-100/90 rounded-md flex items-center justify-center max-w-full">
+                                      <span className="text-[8px] font-bold text-brand-text uppercase tracking-tight whitespace-nowrap leading-none select-none">
+                                        {leaveText}
+                                      </span>
+                                    </div>
+                                  </>
+                                )}
                               </div>
                             );
                           }
@@ -691,14 +674,73 @@ export default function AdminDashboard() {
             )}
 
             {activeTab === "leave-requests" && (
-              <div className="flex flex-col gap-6 h-full pr-2 overflow-hidden">
-                <div className="bg-white rounded-[32px] shadow-2xl shadow-brand-blue/5 border border-brand-blue/5 overflow-hidden flex-1 flex flex-col min-h-0">
+              <div className="flex flex-col gap-4 h-full pr-2 overflow-hidden">
+                <div className="sticky top-0 z-20 bg-white rounded-[24px] p-3 shadow-xl border border-brand-blue/5 flex flex-nowrap items-center gap-2.5 overflow-hidden shrink-0">
+                  <div className="relative w-44 sm:w-52 md:w-56 shrink-0">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-text/20" size={14} />
+                    <input
+                      type="text"
+                      placeholder="Search by employee name..."
+                      value={leaveSearch}
+                      onChange={(e) => setLeaveSearch(e.target.value)}
+                      className="w-full pl-9 pr-3 py-2 bg-bg-slate/50 border border-brand-blue/5 rounded-2xl text-[11px] font-bold outline-none focus:border-brand-blue-dark/20 transition-all placeholder:text-brand-text/20"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <label htmlFor="admin-leave-role-filter" className="text-[10px] font-black uppercase tracking-[0.15em] text-brand-text/50">Roles</label>
+                    <select
+                      id="admin-leave-role-filter"
+                      value={leaveRoleFilter}
+                      onChange={(e) => setLeaveRoleFilter(e.target.value)}
+                      className="h-9 rounded-2xl border border-brand-blue/10 bg-white px-3 text-[11px] font-bold text-brand-text outline-none focus:ring-2 focus:ring-brand-blue/10 cursor-pointer shadow-sm hover:border-brand-blue/30 transition-all"
+                    >
+                      <option value="ALL">All</option>
+                      <option value="EMPLOYEES">Employees</option>
+                      <option value="REPORTING_MANAGERS">Reporting Managers</option>
+                      <option value="HR">HR</option>
+                    </select>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <label htmlFor="admin-leave-status-filter" className="text-[10px] font-black uppercase tracking-[0.15em] text-brand-text/50">Status</label>
+                    <select
+                      id="admin-leave-status-filter"
+                      value={leaveStatusFilter}
+                      onChange={(e) => setLeaveStatusFilter(e.target.value)}
+                      className="h-9 rounded-2xl border border-brand-blue/10 bg-white px-3 text-[11px] font-bold text-brand-text outline-none focus:ring-2 focus:ring-brand-blue/10 cursor-pointer shadow-sm hover:border-brand-blue/30 transition-all"
+                    >
+                      <option>All</option>
+                      <option>Pending</option>
+                      <option>Approved</option>
+                      <option>Rejected</option>
+                    </select>
+                  </div>
+
+                  <div className="h-9 px-3.5 flex items-center justify-center bg-brand-blue/5 border border-brand-blue/10 rounded-2xl shadow-sm text-brand-blue-dark text-[11px] font-black uppercase tracking-wider shrink-0 whitespace-nowrap">
+                    TOTAL {leaveRequests.filter(lv => {
+                      const nameMatch = !leaveSearch || lv.employeeName.toLowerCase().includes(leaveSearch.toLowerCase());
+                      const empRole = employeeRoleMap[lv.employeeId] || "";
+                      const roleMatch = leaveRoleFilter === "ALL"
+                        ? true
+                        : leaveRoleFilter === "HR"
+                          ? empRole === "HR"
+                          : (leaveRoleFilter === "MANAGERS" || leaveRoleFilter === "REPORTING_MANAGERS")
+                            ? empRole === "REPORTING_MANAGER"
+                            : empRole !== "HR" && empRole !== "REPORTING_MANAGER";
+                      const statusMatch = leaveStatusFilter === "All" || (lv.status || '').toUpperCase() === leaveStatusFilter.toUpperCase();
+                      return nameMatch && roleMatch && statusMatch;
+                    }).length}
+                  </div>
+                </div>
+
+                <div className="px-2 bg-white rounded-[32px] shadow-2xl shadow-brand-blue/5 border border-brand-blue/5 overflow-hidden flex-1 flex flex-col min-h-0">
                   <div className="overflow-x-auto flex-1 overflow-y-auto custom-scrollbar relative">
                     {/* Desktop Table */}
                     <table className="hidden lg:table w-full text-left border-collapse">
                       <thead className="sticky top-0 z-20 bg-white">
                         <tr className="bg-brand-blue/[0.02]">
-                          <th className="py-3 px-4 text-[11px] font-black uppercase tracking-[0.15em] text-brand-text/40 border-b border-brand-blue/5 w-20">Record ID</th>
+                          <th className="py-3 px-4 text-[11px] font-black uppercase tracking-[0.15em] text-brand-text/40 border-b border-brand-blue/5 w-20">Emp ID</th>
                           <th className="py-3 px-6 text-[11px] font-black uppercase tracking-[0.15em] text-brand-text/40 border-b border-brand-blue/5">Requester</th>
                           <th className="py-3 px-4 text-[11px] font-black uppercase tracking-[0.15em] text-brand-text/40 border-b border-brand-blue/5">Category</th>
                           <th className="py-3 px-6 text-[11px] font-black uppercase tracking-[0.15em] text-brand-text/40 border-b border-brand-blue/5 text-center">Dates</th>
@@ -718,7 +760,7 @@ export default function AdminDashboard() {
                               ? true
                               : leaveRoleFilter === "HR"
                                 ? empRole === "HR"
-                                : leaveRoleFilter === "MANAGERS"
+                                : (leaveRoleFilter === "MANAGERS" || leaveRoleFilter === "REPORTING_MANAGERS")
                                   ? empRole === "REPORTING_MANAGER"
                                   : empRole !== "HR" && empRole !== "REPORTING_MANAGER";
                             const statusMatch = leaveStatusFilter === "All" || (lv.status || '').toUpperCase() === leaveStatusFilter.toUpperCase();
@@ -735,7 +777,7 @@ export default function AdminDashboard() {
                           }
                           return filtered.map((leave) => (
                             <tr key={leave.id} className="group hover:bg-bg-slate/40 transition-all duration-300">
-                              <td className="py-3 px-4"><span className="text-[10px] font-black text-brand-text/40 uppercase tracking-widest">#{leave.id}</span></td>
+                              <td className="py-3 px-4"><span className="text-[10px] font-black text-brand-text/40 tracking-widest">{(() => { const emp = employees.find(e => String(e.id) === String(leave.employeeId) || e.id === leave.employeeId); return emp?.oryfolksId || leave.employeeId; })()}</span></td>
                               <td className="py-3 px-6"><div className="flex flex-col"><span className="text-sm font-black text-brand-text tracking-tight uppercase">{leave.employeeName}</span></div></td>
                               <td className="py-3 px-6"><span className="px-3 py-1 bg-brand-blue/5 text-brand-text text-[8px] font-black uppercase tracking-widest rounded-lg border border-brand-blue/10">{leave.leaveType}</span></td>
                               <td className="py-3 px-6 text-brand-text/60 text-xs text-center whitespace-nowrap">
@@ -780,7 +822,7 @@ export default function AdminDashboard() {
                             ? true
                             : leaveRoleFilter === "HR"
                               ? empRole === "HR"
-                              : leaveRoleFilter === "MANAGERS"
+                              : (leaveRoleFilter === "MANAGERS" || leaveRoleFilter === "REPORTING_MANAGERS")
                                 ? empRole === "REPORTING_MANAGER"
                                 : empRole !== "HR" && empRole !== "REPORTING_MANAGER";
                           const statusMatch = leaveStatusFilter === "All" || (lv.status || '').toUpperCase() === leaveStatusFilter.toUpperCase();
@@ -794,43 +836,43 @@ export default function AdminDashboard() {
                           );
                         }
                         return filtered.map((leave) => (
-                        <div key={leave.id} className="bg-bg-slate/40 rounded-2xl p-4 border border-brand-blue/5 space-y-4">
-                          <div className="flex justify-between items-start">
-                            <div className="flex flex-col">
-                              <span className="text-[10px] font-black text-brand-text/40 uppercase tracking-widest">#{leave.id}</span>
-                              <span className="text-base font-black text-brand-text tracking-tight uppercase">{leave.employeeName}</span>
-                            </div>
-                            <span className={`px-3 py-1 rounded-full text-[8px] font-black uppercase tracking-widest border ${leave.status === 'PENDING' ? 'bg-brand-yellow/10 text-brand-yellow-dark border-brand-yellow/20' : leave.status === 'APPROVED' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-red-50 text-red-600 border-red-100'}`}>
-                              {leave.status}
-                            </span>
-                          </div>
-
-                          <div className="flex flex-wrap gap-2">
-                            <span className="px-2 py-0.5 bg-brand-blue/5 text-brand-text text-[8px] font-black uppercase tracking-widest rounded-md border border-brand-blue/10">{leave.leaveType}</span>
-                            <span className="px-2 py-0.5 bg-brand-yellow/20 text-brand-text text-[8px] font-black rounded-md">{formatLeaveDuration(leave.daysCount != null ? leave.daysCount : calculateLeaveDays(leave.startDate, leave.endDate))}</span>
-                          </div>
-
-                          <div className="flex justify-between items-center text-[10px] font-black text-brand-text/60">
-                            <div className="flex items-center gap-1.5">
-                              <CalendarIconSVG size={12} />
-                              <span>{formatDate(leave.startDate)} - {formatDate(leave.endDate)}</span>
-                            </div>
-                          </div>
-
-                          <div className="flex gap-2 pt-2">
-                            <button onClick={() => { setSelectedLeave(leave); setIsDetailsModalOpen(true); }} className="flex-1 py-2.5 bg-brand-blue/5 text-brand-text rounded-xl flex items-center justify-center hover:bg-brand-blue-dark hover:text-white transition-all" title="View Details" aria-label="View Details"><Eye size={16} /></button>
-                            {leave.status === 'PENDING' && (
-                              <div className="flex-1 flex items-center justify-end gap-2">
-                                <LeaveDecisionButtons
-                                  onApprove={() => handleApproveClick(leave.id)}
-                                  onReject={() => handleRejectClick(leave.id)}
-                                />
+                          <div key={leave.id} className="bg-bg-slate/40 rounded-2xl p-4 border border-brand-blue/5 space-y-4">
+                            <div className="flex justify-between items-start">
+                              <div className="flex flex-col">
+                                <span className="text-[10px] font-black text-brand-text/40 tracking-widest">{(() => { const emp = employees.find(e => String(e.id) === String(leave.employeeId) || e.id === leave.employeeId); return emp?.oryfolksId || leave.employeeId; })()}</span>
+                                <span className="text-base font-black text-brand-text tracking-tight uppercase">{leave.employeeName}</span>
                               </div>
-                            )}
+                              <span className={`px-3 py-1 rounded-full text-[8px] font-black uppercase tracking-widest border ${leave.status === 'PENDING' ? 'bg-brand-yellow/10 text-brand-yellow-dark border-brand-yellow/20' : leave.status === 'APPROVED' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-red-50 text-red-600 border-red-100'}`}>
+                                {leave.status}
+                              </span>
+                            </div>
+
+                            <div className="flex flex-wrap gap-2">
+                              <span className="px-2 py-0.5 bg-brand-blue/5 text-brand-text text-[8px] font-black uppercase tracking-widest rounded-md border border-brand-blue/10">{leave.leaveType}</span>
+                              <span className="px-2 py-0.5 bg-brand-yellow/20 text-brand-text text-[8px] font-black rounded-md">{formatLeaveDuration(leave.daysCount != null ? leave.daysCount : calculateLeaveDays(leave.startDate, leave.endDate))}</span>
+                            </div>
+
+                            <div className="flex justify-between items-center text-[10px] font-black text-brand-text/60">
+                              <div className="flex items-center gap-1.5">
+                                <CalendarIconSVG size={12} />
+                                <span>{formatDate(leave.startDate)} - {formatDate(leave.endDate)}</span>
+                              </div>
+                            </div>
+
+                            <div className="flex gap-2 pt-2">
+                              <button onClick={() => { setSelectedLeave(leave); setIsDetailsModalOpen(true); }} className="flex-1 py-2.5 bg-brand-blue/5 text-brand-text rounded-xl flex items-center justify-center hover:bg-brand-blue-dark hover:text-white transition-all" title="View Details" aria-label="View Details"><Eye size={16} /></button>
+                              {leave.status === 'PENDING' && (
+                                <div className="flex-1 flex items-center justify-end gap-2">
+                                  <LeaveDecisionButtons
+                                    onApprove={() => handleApproveClick(leave.id)}
+                                    onReject={() => handleRejectClick(leave.id)}
+                                  />
+                                </div>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      ))
-                    })()}
+                        ))
+                      })()}
                     </div>
                   </div>
                 </div>

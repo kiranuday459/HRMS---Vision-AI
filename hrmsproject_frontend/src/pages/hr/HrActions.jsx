@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+﻿import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../../utils/api";
 import Sidebar from "../../components/Sidebar";
@@ -317,6 +317,21 @@ const HrActions = () => {
 											<p className="text-[9px] font-bold text-brand-text/30 uppercase tracking-widest mt-1 group-hover:text-white/40">Team Oversight</p>
 										</div>
 									</button>
+
+									<button
+										onClick={() => navigate("/hr/deleted-employees")}
+										className="group bg-white/90 hover:bg-red-500 p-3 rounded-2xl flex items-center gap-3 transition-all duration-300 shadow-sm hover:shadow-xl border border-red-400/10"
+									>
+										<div className="w-10 h-10 rounded-xl bg-red-500/5 flex items-center justify-center text-red-400 group-hover:bg-white/10 group-hover:text-white transition-colors">
+											<svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+												<path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+											</svg>
+										</div>
+										<div className="text-left">
+											<p className="text-[11px] font-black text-brand-text uppercase tracking-widest group-hover:text-white leading-none">Deleted Employees</p>
+											<p className="text-[9px] font-bold text-brand-text/30 uppercase tracking-widest mt-1 group-hover:text-white/40">Archive · Read-only</p>
+										</div>
+									</button>
 								</div>
 							</div>
 						</div>
@@ -469,7 +484,7 @@ const HrActions = () => {
 											for (let i = 0; i < startingPadding; i++) {
 												const padDate = new Date(year, month, 1 - (startingPadding - i));
 												if (padDate.getDay() !== 0 && padDate.getDay() !== 6) {
-													cells.push(<div key={`pad-${i}`} className="h-12 rounded-xl bg-bg-slate/5 border border-dashed border-brand-blue/5 opacity-10" />);
+													cells.push(<div key={`pad-${i}`} className="h-[56px] min-h-[56px] rounded-2xl opacity-10 bg-bg-slate/5 border border-dashed border-brand-blue/5" />);
 												}
 											}
 											for (let day = 1; day <= daysInMonth; day++) {
@@ -479,28 +494,40 @@ const HrActions = () => {
 												const isToday = new Date().toISOString().split('T')[0] === dateStr;
 												const onLeave = calendarData[dateStr] || [];
 												const leaveCount = onLeave.length;
+												const hasLeaves = leaveCount > 0;
+												const leaveText = leaveCount === 1 ? "1 LEAVE" : `${leaveCount} LEAVES`;
 												cells.push(
 													<div
 														key={day}
 														onMouseEnter={(e) => {
-															if (leaveCount > 0) {
+															if (hasLeaves) {
 																const rect = e.currentTarget.getBoundingClientRect();
 																setHoveredLeaveData({ data: onLeave, rect });
 															}
 														}}
 														onMouseLeave={() => setHoveredLeaveData(null)}
-														className={`h-12 rounded-xl border transition-all p-1.5 flex flex-col items-center justify-center relative group ${isToday ? "bg-brand-blue/5 border-brand-blue ring-2 ring-brand-blue/10 shadow-lg z-10" : ""} ${leaveCount > 0 ? "bg-white border-brand-yellow/50 shadow-lg cursor-pointer" : "bg-bg-slate/30 border-transparent hover:bg-white hover:border-brand-blue/10"}`}
+														className={`h-[56px] min-h-[56px] rounded-2xl border transition-all p-1.5 flex flex-col items-center ${
+															hasLeaves ? "justify-start pt-1.5" : "justify-center"
+														} relative group ${
+															isToday
+																? "bg-brand-blue/5 border-brand-blue ring-2 ring-brand-blue/10 shadow-sm z-10"
+																: hasLeaves
+																? "bg-white border-blue-200/80 shadow-sm cursor-pointer hover:border-blue-400 hover:shadow-md"
+																: "bg-bg-slate/30 border-transparent hover:bg-white hover:border-brand-blue/10"
+														}`}
 													>
-														<span className={`text-xs font-black ${isToday ? "text-brand-text" : leaveCount > 0 ? "text-brand-text" : "text-brand-text/60"}`}>{day}</span>
-														{leaveCount > 0 && (
-															<div className="absolute top-1 right-1">
-																<div className="w-1 h-1 rounded-full bg-brand-yellow animate-pulse" />
-															</div>
-														)}
-														{leaveCount > 0 && (
-															<div className="mt-0.5 px-1 py-0 bg-brand-blue/5 rounded">
-																<span className="text-[6px] font-black text-brand-text">{leaveCount} LEAVE</span>
-															</div>
+														<span className={`text-xs font-black leading-none ${isToday ? "text-brand-blue" : "text-brand-text"}`}>
+															{day}
+														</span>
+														{hasLeaves && (
+															<>
+																<span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#3B82F6]" />
+																<div className="mt-1 px-1.5 py-0.5 bg-slate-100/90 rounded-md flex items-center justify-center max-w-full">
+																	<span className="text-[8px] font-bold text-brand-text uppercase tracking-tight whitespace-nowrap leading-none select-none">
+																		{leaveText}
+																	</span>
+																</div>
+															</>
 														)}
 													</div>
 												);

@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import AdminSidebar from "../../components/AdminSidebar";
 import WeeklyTimesheetGrid from "../employee/timesheet/WeeklyTimesheetGrid";
 import { toast } from "react-toastify";
@@ -11,13 +11,30 @@ import RejectRequestModal from "../../components/RejectRequestModal";
 import ConfirmActionModal from "../../components/ConfirmActionModal";
 
 export default function AdminTimesheets() {
+    const navigate = useNavigate();
+    const location = useLocation();
+
+    const getInitialRoleFilter = (loc) => {
+        const params = new URLSearchParams(loc.search);
+        const queryRole = params.get("role") || params.get("section") || params.get("filter") || loc.state?.role || loc.state?.section || loc.state?.filter;
+        if (queryRole) {
+            const normalized = queryRole.toUpperCase();
+            if (normalized === "ALL") return "ALL";
+            if (normalized === "HR") return "HR";
+            if (["RM", "MANAGER", "MANAGERS", "REPORTING_MANAGER"].includes(normalized)) return "RM";
+            if (normalized === "OTHERS") return "OTHERS";
+        }
+        sessionStorage.removeItem("admin_timesheets_role_filter");
+        return "ALL";
+    };
+
     const [activeTab, setActiveTab] = useState("timesheets");
     const [user, setUser] = useState({});
     const [loading, setLoading] = useState(true);
     const [timesheets, setTimesheets] = useState([]);
     const [employees, setEmployees] = useState([]);
     const [tsFilter, setTsFilter] = useState("");
-    const [roleFilter, setRoleFilter] = useState("ALL");
+    const [roleFilter, setRoleFilter] = useState(() => getInitialRoleFilter(location));
     const [statusFilter, setStatusFilter] = useState("All");
     const [tsSubView, setTsSubView] = useState('summary'); // 'summary' or 'grid'
     const [selectedWeek, setSelectedWeek] = useState(null);
@@ -29,7 +46,26 @@ export default function AdminTimesheets() {
     const [rejectModal, setRejectModal] = useState(null);
     const [rejectReason, setRejectReason] = useState("");
     const [rejectSubmitting, setRejectSubmitting] = useState(false);
-    const navigate = useNavigate();
+
+    useEffect(() => {
+        const params = new URLSearchParams(location.search);
+        const queryRole = params.get("role") || params.get("section") || params.get("filter") || location.state?.role || location.state?.section || location.state?.filter;
+        if (queryRole) {
+            const normalized = queryRole.toUpperCase();
+            let target = "";
+            if (normalized === "ALL") target = "ALL";
+            else if (normalized === "HR") target = "HR";
+            else if (["RM", "MANAGER", "MANAGERS", "REPORTING_MANAGER"].includes(normalized)) target = "RM";
+            else if (normalized === "OTHERS") target = "OTHERS";
+
+            if (target) {
+                setRoleFilter(target);
+            }
+        } else {
+            setRoleFilter("ALL");
+            sessionStorage.removeItem("admin_timesheets_role_filter");
+        }
+    }, [location.search, location.state]);
 
     useEffect(() => {
         const userData = JSON.parse(localStorage.getItem("user")) || {};
@@ -53,7 +89,7 @@ export default function AdminTimesheets() {
 
             if (tsRes.ok) {
                 const tsJson = await tsRes.json();
-                const allTs = tsJson.data || tsJson || [];
+                const allTs = (tsJson.data || tsJson || []).filter(e => e.status !== 'DRAFT');
 
                 if (Array.isArray(allTs)) {
                     setTimesheets(allTs);
@@ -337,7 +373,7 @@ export default function AdminTimesheets() {
 
     const filteredWeeks = groupedWeeks.map(week => {
         const filteredEmployees = week.employeeList.filter(emp => {
-            const profile = employees.find(e => e.id === emp.employeeId);
+            const profile = employees.find(e => String(e.id) === String(emp.employeeId) || e.id === emp.employeeId);
             const matchesSearch = !tsFilter ||
                 (emp.employeeName && emp.employeeName.toLowerCase().includes(tsFilter.toLowerCase())) ||
                 emp.employeeId.toString().includes(tsFilter) ||
@@ -348,13 +384,22 @@ export default function AdminTimesheets() {
             const employeeStatusLabel = getStatusLabel(emp.status);
             if (statusFilter !== "All" && employeeStatusLabel !== statusFilter) return false;
 
+            const role = (profile?.role || emp.employeeRole || profile?.user?.role || "").toUpperCase();
+            const dept = (profile?.department?.name || "").toUpperCase();
+
+            const isHr = role === "HR" || emp.employeeRole?.toUpperCase() === "HR" || dept === "HR" || dept === "HUMAN RESOURCES";
+
+            const isRm = (
+                role === "REPORTING_MANAGER" ||
+                emp.employeeRole?.toUpperCase() === "REPORTING_MANAGER" ||
+                (user?.employeeId && (String(profile?.reportingManager?.id) === String(user.employeeId) || String(profile?.reportingManagerId) === String(user.employeeId))) ||
+                (user?.id && String(profile?.reportingManager?.user?.id) === String(user.id))
+            );
+
             if (roleFilter === "ALL") return true;
-
-            const role = profile?.role?.toUpperCase() || "";
-
-            if (roleFilter === "HR") return role === "HR";
-            if (roleFilter === "RM") return role === "REPORTING_MANAGER";
-            if (roleFilter === "OTHERS") return role !== "HR" && role !== "REPORTING_MANAGER" && role !== "ADMIN";
+            if (roleFilter === "HR") return isHr;
+            if (roleFilter === "REPORTING_MANAGERS" || roleFilter === "RM") return isRm;
+            if (roleFilter === "EMPLOYEES" || roleFilter === "OTHERS") return !isHr && !isRm;
 
             return true;
         });
@@ -367,98 +412,109 @@ export default function AdminTimesheets() {
         <div className="flex min-h-screen bg-bg-slate font-brand text-brand-text">
             <AdminSidebar
                 activeTab="timesheets"
-                setActiveTab={() => {}}
+                setActiveTab={() => { }}
                 onLogout={handleLogout}
             />
 
-            <main className="flex-1 flex flex-col min-w-0">
-                {/* Standardized Header */}
-                <header className="sticky top-0 z-30 bg-white px-4 md:px-8 py-4 flex flex-wrap items-center justify-between shadow-sm border-b border-[#E3E8EF]">
-                    <div className="flex items-center gap-6">
-                        <div className="w-11 h-11 bg-[#F1EFE8] rounded-xl flex items-center justify-center border border-[#E3E8EF] shadow-sm overflow-hidden text-sm font-black text-[#2C2C2A]">
-                            {user.photoPath ? (
-                                <img src={user.photoPath} alt="Profile" className="w-full h-full object-cover" />
-                            ) : (
-                                (user.firstName?.[0] || user.fullName?.[0]) || "A"
-                            )}
-                        </div>
-                        <div>
-                            <h1 className="text-xl font-black text-[#2C2C2A] tracking-tight">Enterprise Timesheets</h1>
-                            <p className="text-[10px] text-[#888780] uppercase font-black tracking-[0.2em] mt-0.5">
-                                Personnel Resource Audit
-                            </p>
-                        </div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                        <div className="flex bg-bg-slate/50 p-1 rounded-xl border border-brand-blue/5">
-                            <div className="px-4 py-1.5 flex items-center gap-2">
-                                <Clock size={14} className="text-brand-text/40" />
-                                <span className="text-[10px] font-black text-brand-text uppercase tracking-widest">{groupedWeeks.length} {groupedWeeks.length === 1 ? 'Week Recorded' : 'Weeks Recorded'}</span>
+            <main className="flex-1 flex flex-col h-screen min-w-0 overflow-hidden">
+                {/* Standardized Header + Filter Bar (Fixed Top Section) */}
+                <div className="sticky top-0 z-30 bg-white border-b border-[#E3E8EF] shadow-sm shrink-0">
+                    <header className="px-4 md:px-8 py-4 flex flex-wrap items-center justify-between">
+                        <div className="flex items-center gap-6">
+                            <div className="w-11 h-11 bg-[#F1EFE8] rounded-xl flex items-center justify-center border border-[#E3E8EF] shadow-sm overflow-hidden text-sm font-black text-[#2C2C2A]">
+                                {user.photoPath ? (
+                                    <img src={user.photoPath} alt="Profile" className="w-full h-full object-cover" />
+                                ) : (
+                                    (user.firstName?.[0] || user.fullName?.[0]) || "A"
+                                )}
+                            </div>
+                            <div>
+                                <h1 className="text-xl font-black text-[#2C2C2A] tracking-tight">Enterprise Timesheets</h1>
+                                <p className="text-[10px] text-[#888780] uppercase font-black tracking-[0.2em] mt-0.5">
+                                    Personnel Resource Audit
+                                </p>
                             </div>
                         </div>
-                    </div>
-                </header>
+                        <div className="flex items-center gap-3">
+                            <div className="flex bg-bg-slate/50 p-1 rounded-xl border border-brand-blue/5">
+                                <div className="px-4 py-1.5 flex items-center gap-2">
+                                    <Clock size={14} className="text-brand-text/40" />
+                                    <span className="text-[10px] font-black text-brand-text uppercase tracking-widest">{groupedWeeks.length} {groupedWeeks.length === 1 ? 'Week Recorded' : 'Weeks Recorded'}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </header>
 
-                <div className="flex-1 p-4 md:p-10 overflow-y-auto">
-                    <div className="max-w-[1200px] mx-auto animate-in fade-in duration-500">
-                        {tsSubView === 'summary' ? (
-                            <>
-                                <div className="bg-white rounded-[24px] p-4 shadow-xl border border-brand-blue/5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-8">
-                                    <div className="flex bg-bg-slate/50 p-1.5 rounded-2xl overflow-x-auto scrollbar-hide">
-                                        {["ALL", "HR", "RM", "OTHERS"].map((role) => (
-                                            <button
-                                                key={role}
-                                                onClick={() => setRoleFilter(role)}
-                                                className={`px-6 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all whitespace-nowrap ${roleFilter === role
-                                                    ? "bg-brand-blue-dark text-white shadow-lg shadow-brand-blue/20"
-                                                    : "text-brand-text/40 hover:text-brand-text hover:bg-white"
-                                                    }`}
-                                            >
-                                                {role === "RM" ? "REPORTING MANAGERS" : role === "OTHERS" ? "OTHER DEPTS" : role}
-                                            </button>
-                                        ))}
-                                    </div>
-
-                                    <div className="flex-1 min-w-[280px] relative">
-                                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-brand-text/20" size={16} />
+                    {tsSubView === 'summary' && (
+                        <div className="px-4 md:px-8 pb-3 pt-1 border-t border-brand-blue/5 bg-bg-slate/30">
+                            <div className="max-w-[1200px] mx-auto">
+                                <div className="bg-white rounded-[24px] p-2.5 shadow-md border border-brand-blue/5 flex flex-nowrap items-center gap-2.5 overflow-x-auto custom-scrollbar">
+                                    <div className="relative w-44 sm:w-52 md:w-56 shrink-0">
+                                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-text/20" size={14} />
                                         <input
                                             type="text"
                                             placeholder="Search by personnel, ID or office..."
                                             value={tsFilter}
                                             onChange={(e) => setTsFilter(e.target.value)}
-                                            className="w-full pl-12 pr-4 py-3 bg-bg-slate/50 border border-brand-blue/5 rounded-2xl text-[11px] font-bold outline-none focus:border-brand-blue-dark/20 transition-all placeholder:text-brand-text/20"
+                                            className="w-full pl-9 pr-3 py-2 bg-bg-slate/50 border border-brand-blue/5 rounded-2xl text-[11px] font-bold outline-none focus:border-brand-blue-dark/20 transition-all placeholder:text-brand-text/20"
                                         />
                                     </div>
 
-                                    <div className="flex items-center gap-2 min-w-[170px]">
-                                        <label htmlFor="admin-status-filter" className="text-[10px] font-black uppercase tracking-[0.2em] text-brand-text/50">Status</label>
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                        <label htmlFor="admin-role-filter" className="text-[10px] font-black uppercase tracking-[0.15em] text-brand-text/50">Roles</label>
+                                        <select
+                                            id="admin-role-filter"
+                                            value={roleFilter}
+                                            onChange={(e) => {
+                                                const val = e.target.value;
+                                                setRoleFilter(val);
+                                                sessionStorage.setItem("admin_timesheets_role_filter", val);
+                                            }}
+                                            className="h-9 rounded-2xl border border-brand-blue/10 bg-white px-3 text-xs font-bold text-brand-text outline-none focus:ring-2 focus:ring-brand-blue/5 shadow-sm cursor-pointer hover:border-brand-blue/30 transition-all"
+                                        >
+                                            <option value="ALL">All</option>
+                                            <option value="EMPLOYEES">Employees</option>
+                                            <option value="REPORTING_MANAGERS">Reporting Managers</option>
+                                            <option value="HR">HR</option>
+                                        </select>
+                                    </div>
+
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                        <label htmlFor="admin-status-filter" className="text-[10px] font-black uppercase tracking-[0.15em] text-brand-text/50">Status</label>
                                         <select
                                             id="admin-status-filter"
                                             value={statusFilter}
                                             onChange={(e) => setStatusFilter(e.target.value)}
-                                            className="h-10 rounded-2xl border border-brand-blue/10 bg-white px-3 text-xs font-bold text-brand-text outline-none focus:ring-2 focus:ring-brand-blue/5 shadow-sm"
+                                            className="h-9 rounded-2xl border border-brand-blue/10 bg-white px-3 text-xs font-bold text-brand-text outline-none focus:ring-2 focus:ring-brand-blue/5 shadow-sm cursor-pointer hover:border-brand-blue/30 transition-all"
                                         >
-                                            <option>All</option>
-                                            <option>Pending</option>
-                                            <option>Approved</option>
-                                            <option>Rejected</option>
+                                            <option value="All">All</option>
+                                            <option value="Pending">Pending</option>
+                                            <option value="Approved">Approved</option>
+                                            <option value="Rejected">Rejected</option>
                                         </select>
                                     </div>
 
-                                    <div className="h-10 px-4 flex items-center justify-center bg-brand-blue/5 border border-brand-blue/10 rounded-2xl shadow-sm text-brand-blue-dark text-[11px] font-black uppercase tracking-wider whitespace-nowrap">
+                                    <div className="h-9 px-3.5 flex items-center justify-center bg-brand-blue/5 border border-brand-blue/10 rounded-2xl shadow-sm text-brand-blue-dark text-[11px] font-black uppercase tracking-wider shrink-0 whitespace-nowrap">
                                         TOTAL {totalFilteredCount}
                                     </div>
 
                                     <button
                                         onClick={() => setIsDownloadModalOpen(true)}
-                                        className="bg-brand-blue-dark text-white px-3 py-3 rounded-2xl shadow-xl shadow-brand-blue/10 active:scale-95 transition-all flex items-center gap-2 font-black text-[10px] uppercase tracking-widest hover:brightness-110"
+                                        className="h-9 bg-brand-blue-dark text-white px-4 rounded-2xl shadow-xl shadow-brand-blue/10 active:scale-95 transition-all flex items-center gap-2 font-black text-[10px] uppercase tracking-widest hover:brightness-110 shrink-0 whitespace-nowrap ml-auto"
                                     >
                                         <Download size={14} />
-                                        Download Timesheet
+                                        DOWNLOAD TIMESHEET
                                     </button>
                                 </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
 
-                                <div className="space-y-8">
+                <div className="flex-1 p-4 md:py-6 md:px-10 overflow-y-auto">
+                    <div className="max-w-[1200px] mx-auto animate-in fade-in duration-500">
+                        {tsSubView === 'summary' ? (
+                            <div className="space-y-4">
                                     {loading ? (
                                         <div className="py-20 flex flex-col items-center justify-center space-y-4 bg-white rounded-[32px] border border-brand-blue/5 shadow-sm">
                                             <div className="w-12 h-12 border-4 border-brand-blue border-t-transparent rounded-full animate-spin" />
@@ -482,74 +538,76 @@ export default function AdminTimesheets() {
                                                     </div>
                                                 </div>
 
-                                                <div className="p-4 grid grid-cols-1 gap-2">
+                                                <div className="p-2 grid grid-cols-1 gap-2">
                                                     {week.filteredEmployees.map((emp, eIdx) => {
                                                         const isDisabled = emp.employeeStatus === 'INACTIVE' || emp.employeeStatus === 'DISABLED';
                                                         return (
-                                                        <div
-                                                            key={eIdx}
-                                                            onClick={() => {
-                                                                setSelectedWeek({
-                                                                    ...week,
-                                                                    entries: emp.entries,
-                                                                    status: emp.status,
-                                                                    employeeId: emp.employeeId,
-                                                                    employeeName: emp.employeeName,
-                                                                    employeeRole: emp.employeeRole,
-                                                                    employeeStatus: emp.employeeStatus,
-                                                                    startDate: week.startDateStr,
-                                                                    endDate: week.endDateStr
-                                                                });
-                                                                setTsSubView('grid');
-                                                            }}
-                                                            className={`group p-4 rounded-2xl flex items-center gap-4 border border-transparent transition-all cursor-pointer ${isDisabled ? 'bg-[#F1EFE8]' : 'bg-bg-slate/30 hover:bg-white hover:border-brand-blue/10 hover:shadow-xl hover:shadow-brand-blue/5'}`}
-                                                        >
-                                                            <div className={`w-10 h-10 bg-white rounded-xl flex items-center justify-center font-black transition-all shadow-sm ${isDisabled ? 'text-brand-text/20' : 'text-brand-text/30 group-hover:bg-brand-blue group-hover:text-white'}`}>
-                                                                {emp.employeeName?.[0]}
-                                                            </div>
-
-                                                            <div className="flex-1">
-                                                                <div className="flex items-center gap-2">
-                                                                    <h4 className={`font-black text-sm uppercase tracking-tight ${isDisabled ? 'text-brand-text/40' : 'text-brand-text'}`}>{emp.employeeName}</h4>
-                                                                    <span className="text-[10px] font-bold text-brand-text/20 uppercase tracking-widest">ID: {(() => {
-                                                                        const profile = employees.find(e => e.id === emp.employeeId);
-                                                                        return profile?.oryfolksId || emp.employeeId;
-                                                                    })()}</span>
-                                                                    {isDisabled && (
-                                                                        <span className="inline-flex px-2 py-0.5 bg-[#D3D1C7] text-[#5F5E5A] text-[10px] font-medium rounded-[4px]">DISABLED ACCOUNT</span>
-                                                                    )}
+                                                            <div
+                                                                key={eIdx}
+                                                                onClick={() => {
+                                                                    const profile = employees.find(e => String(e.id) === String(emp.employeeId) || e.id === emp.employeeId);
+                                                                    setSelectedWeek({
+                                                                        ...week,
+                                                                        entries: emp.entries,
+                                                                        status: emp.status,
+                                                                        employeeId: emp.employeeId,
+                                                                        employeeOfficeId: profile?.oryfolksId || emp.employeeId,
+                                                                        employeeName: emp.employeeName,
+                                                                        employeeRole: emp.employeeRole,
+                                                                        employeeStatus: emp.employeeStatus,
+                                                                        startDate: week.startDateStr,
+                                                                        endDate: week.endDateStr
+                                                                    });
+                                                                    setTsSubView('grid');
+                                                                }}
+                                                                className={`group p-4 rounded-2xl flex items-center gap-4 border border-transparent transition-all cursor-pointer ${isDisabled ? 'bg-[#F1EFE8]' : 'bg-bg-slate/30 hover:bg-white hover:border-brand-blue/10 hover:shadow-xl hover:shadow-brand-blue/5'}`}
+                                                            >
+                                                                <div className={`w-10 h-10 bg-white rounded-xl flex items-center justify-center font-black transition-all shadow-sm ${isDisabled ? 'text-brand-text/20' : 'text-brand-text/30 group-hover:bg-brand-blue group-hover:text-white'}`}>
+                                                                    {emp.employeeName?.[0]}
                                                                 </div>
-                                                                <div className="flex items-center gap-3 mt-1">
-                                                                    <div className={`px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-wider ${getStatusLabel(emp.status) === 'Approved' ? 'bg-emerald-100 text-emerald-600' :
-                                                                        getStatusLabel(emp.status) === 'Rejected' ? 'bg-rose-100 text-rose-600' :
-                                                                            'bg-amber-100 text-amber-600'
-                                                                        }`}>
-                                                                        {getStatusDisplay(emp.status, emp.employeeRole)}
+
+                                                                <div className="flex-1">
+                                                                    <div className="flex items-center gap-2">
+                                                                        <h4 className={`font-black text-sm uppercase tracking-tight ${isDisabled ? 'text-brand-text/40' : 'text-brand-text'}`}>{emp.employeeName}</h4>
+                                                                        <span className="text-[10px] font-bold text-brand-text/20 tracking-widest">ID: {(() => {
+                                                                            const profile = employees.find(e => String(e.id) === String(emp.employeeId) || e.id === emp.employeeId);
+                                                                            return profile?.oryfolksId || emp.employeeId;
+                                                                        })()}</span>
+                                                                        {isDisabled && (
+                                                                            <span className="inline-flex px-2 py-0.5 bg-[#D3D1C7] text-[#5F5E5A] text-[10px] font-medium rounded-[4px]">DISABLED ACCOUNT</span>
+                                                                        )}
+                                                                    </div>
+                                                                    <div className="flex items-center gap-3 mt-1">
+                                                                        <div className={`px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-wider ${getStatusLabel(emp.status) === 'Approved' ? 'bg-emerald-100 text-emerald-600' :
+                                                                            getStatusLabel(emp.status) === 'Rejected' ? 'bg-rose-100 text-rose-600' :
+                                                                                'bg-amber-100 text-amber-600'
+                                                                            }`}>
+                                                                            {getStatusDisplay(emp.status, emp.employeeRole)}
+                                                                        </div>
                                                                     </div>
                                                                 </div>
-                                                            </div>
 
-                                                            <div className={`hidden md:flex items-center gap-6 pr-6 ${isDisabled ? 'opacity-60 grayscale' : ''}`}>
-                                                                <div className="text-center">
-                                                                    <p className="text-xs font-black text-brand-text">{emp.billableHrs.toFixed(1)}</p>
-                                                                    <p className="text-[8px] font-black text-brand-text/20 uppercase tracking-widest">Billable</p>
+                                                                <div className={`hidden md:flex items-center gap-6 pr-6 ${isDisabled ? 'opacity-60 grayscale' : ''}`}>
+                                                                    <div className="text-center">
+                                                                        <p className="text-xs font-black text-brand-text">{emp.billableHrs.toFixed(1)}</p>
+                                                                        <p className="text-[8px] font-black text-brand-text/20 uppercase tracking-widest">Billable</p>
+                                                                    </div>
+                                                                    <div className="text-center">
+                                                                        <p className="text-xs font-black text-brand-text">{emp.nonBillableHrs.toFixed(1)}</p>
+                                                                        <p className="text-[8px] font-black text-brand-text/20 uppercase tracking-widest">Non-Bill</p>
+                                                                    </div>
+                                                                    <div className="text-center border-l border-brand-blue/5 pl-6">
+                                                                        <p className="text-sm font-black text-indigo-600">{(emp.billableHrs + emp.nonBillableHrs + emp.timeOffHrs).toFixed(1)}</p>
+                                                                        <p className="text-[8px] font-black text-indigo-600/30 uppercase tracking-widest">Total</p>
+                                                                    </div>
                                                                 </div>
-                                                                <div className="text-center">
-                                                                    <p className="text-xs font-black text-brand-text">{emp.nonBillableHrs.toFixed(1)}</p>
-                                                                    <p className="text-[8px] font-black text-brand-text/20 uppercase tracking-widest">Non-Bill</p>
-                                                                </div>
-                                                                <div className="text-center border-l border-brand-blue/5 pl-6">
-                                                                    <p className="text-sm font-black text-indigo-600">{(emp.billableHrs + emp.nonBillableHrs + emp.timeOffHrs).toFixed(1)}</p>
-                                                                    <p className="text-[8px] font-black text-indigo-600/30 uppercase tracking-widest">Total</p>
-                                                                </div>
-                                                            </div>
 
-                                                            <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center text-brand-text/20 group-hover:bg-brand-blue group-hover:text-white transition-all shadow-sm">
-                                                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 5l7 7-7 7" />
-                                                                </svg>
+                                                                <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center text-brand-text/20 group-hover:bg-brand-blue group-hover:text-white transition-all shadow-sm">
+                                                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 5l7 7-7 7" />
+                                                                    </svg>
+                                                                </div>
                                                             </div>
-                                                        </div>
                                                         );
                                                     })}
                                                 </div>
@@ -557,7 +615,6 @@ export default function AdminTimesheets() {
                                         ))
                                     )}
                                 </div>
-                            </>
                         ) : (
                             <div className="flex flex-col gap-6">
                                 <WeeklyTimesheetGrid
@@ -573,11 +630,11 @@ export default function AdminTimesheets() {
                                     onApprove={() => handleApproveWeek(selectedWeek)}
                                     onReject={() => handleRejectWeek(selectedWeek)}
                                 />
-                                <div className="flex justify-end gap-4 p-8 bg-white rounded-[32px] border border-brand-blue/5 shadow-xl">
+                                {/* <div className="flex justify-end gap-4 p-8 bg-white rounded-[32px] border border-brand-blue/5 shadow-xl">
                                     <p className="text-xs font-bold text-brand-text/30 italic uppercase">
                                         Audit recorded for {selectedWeek.employeeName} — Week of {selectedWeek.startDate}
                                     </p>
-                                </div>
+                                </div> */}
                             </div>
                         )}
                     </div>

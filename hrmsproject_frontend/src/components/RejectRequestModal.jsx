@@ -15,8 +15,9 @@ export default function RejectRequestModal({
   onClose,
   onConfirm,
   submitting = false,
-  title = "Reject Request",
+  title = "Rejection Reason",
   label = "Rejection Reason",
+  errorMessage = "",
 }) {
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
@@ -24,13 +25,19 @@ export default function RejectRequestModal({
   useEffect(() => {
     if (isOpen) {
       setReason("");
-      setError("");
+      setError(errorMessage || "");
     }
-  }, [isOpen]);
+  }, [isOpen, errorMessage]);
+
+  useEffect(() => {
+    if (errorMessage) {
+      setError(errorMessage);
+    }
+  }, [errorMessage]);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     if (e) e.preventDefault();
     const trimmed = reason ? reason.trim() : "";
     if (!trimmed) {
@@ -42,7 +49,14 @@ export default function RejectRequestModal({
       return;
     }
     setError("");
-    onConfirm(trimmed);
+    try {
+      const result = await onConfirm(trimmed);
+      if (typeof result === "string" && result) {
+        setError(result);
+      }
+    } catch (err) {
+      setError(err?.message || "Failed to reject request");
+    }
   };
 
   const handleReasonChange = (e) => {
@@ -100,7 +114,7 @@ export default function RejectRequestModal({
               }`}
             />
             {error && (
-              <p className="mt-1.5 text-xs font-bold text-red-500 flex items-center gap-1">
+              <p className="mt-2 text-xs font-bold text-red-500 flex items-center justify-center gap-1.5 text-center w-full">
                 <span>⚠</span> {error}
               </p>
             )}

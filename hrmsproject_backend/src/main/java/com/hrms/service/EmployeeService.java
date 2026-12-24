@@ -4,18 +4,26 @@ import com.hrms.dto.EmployeeDTO;
 import com.hrms.dto.EmployeeDocumentDTO;
 import com.hrms.dto.EmployeeEducationDTO;
 import com.hrms.dto.EmployeeExperienceDTO;
+import com.hrms.model.DeletedEmployee;
 import com.hrms.model.Employee;
 import com.hrms.model.EmployeeDocument;
 import com.hrms.model.EmployeeEducation;
 import com.hrms.model.EmployeeExperience;
 // import com.hrms.model.Department;            // PHASE 2
 // import com.hrms.repository.DepartmentRepository; // PHASE 2
+import com.hrms.repository.DeletedEmployeeRepository;
 import com.hrms.repository.EmployeeRepository;
 import com.hrms.repository.EmployeeDocumentRepository;
 import com.hrms.repository.EmployeeEducationRepository;
 import com.hrms.repository.EmployeeExperienceRepository;
 import com.hrms.repository.UserRepository;
 import com.hrms.repository.CompanyDetailRepository;
+import com.hrms.repository.ClientProjectAssignmentRepository;
+import com.hrms.repository.ClientTimesheetRepository;
+import com.hrms.repository.ClientTimesheetWeekRepository;
+import com.hrms.model.ClientProjectAssignment;
+import com.hrms.model.ClientTimesheet;
+import com.hrms.model.ClientTimesheetWeek;
 import com.hrms.model.CompanyDetail;
 import java.util.Optional;
 import com.hrms.model.Leave;
@@ -39,8 +47,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import java.security.SecureRandom;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -82,10 +95,25 @@ public class EmployeeService {
     private TimesheetRepository timesheetRepository;
 
     @Autowired
+    private DeletedEmployeeRepository deletedEmployeeRepository;
+
+    @Autowired
+    private ClientProjectAssignmentRepository clientProjectAssignmentRepository;
+
+    @Autowired
+    private ClientTimesheetRepository clientTimesheetRepository;
+
+    @Autowired
+    private ClientTimesheetWeekRepository clientTimesheetWeekRepository;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @Autowired
     private LeaveBalanceService leaveBalanceService;
+
+    @Autowired
+    private EmailService emailService;
 
     // Field injection (cycle-tolerant) so setEmployeeActive can trigger disabled-approver
     // rerouting of timesheets/leaves (Part 1/7).
@@ -328,10 +356,12 @@ public class EmployeeService {
                 userRole = Role.HR;
             }
 
+            String initialPassword = generateSecureTemporaryPassword();
+
             User user = new User();
             user.setUsername(username);
             user.setEmail(corporateEmail);
-            user.setPassword(passwordEncoder.encode("emp123")); // Default password
+            user.setPassword(passwordEncoder.encode(initialPassword));
             user.setRole(userRole);
             user.setActive(true);
             User savedUser = userRepository.save(user);
@@ -339,6 +369,31 @@ public class EmployeeService {
             // Link to Employee
             saved.setUser(savedUser);
             employeeRepository.save(saved);
+
+            // Send credentials email to the new employee's corporate address.
+            // Fired via afterCommit() so the Graph API network call runs outside the DB
+            // transaction — a slow/failing mail send cannot stall or roll back the creation.
+            final String emailTo          = corporateEmail;
+            final String emailCorporateId = username;
+            final String emailDesignation = dto.getDesignation();
+            final String firstName = dto.getFirstName() == null ? "" : dto.getFirstName().trim();
+            final String lastName  = dto.getLastName()  == null ? "" : dto.getLastName().trim();
+            final String fullName  = lastName.isBlank() ? firstName : firstName + " " + lastName;
+            final String emailName = fullName.isBlank() ? "Employee" : fullName;
+            final String emailPassword    = initialPassword;
+
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    try {
+                        emailService.sendEmployeeWelcomeEmail(
+                                emailTo, emailName, emailCorporateId, emailDesignation, emailPassword);
+                    } catch (Exception emailEx) {
+                        System.err.println("[Email] Failed to send credentials email to "
+                                + emailTo + ": " + emailEx.getMessage());
+                    }
+                }
+            });
         }
 
         // Initialize Leave Balance
@@ -429,6 +484,7 @@ public class EmployeeService {
         employee.setEmergencyAddress(dto.getEmergencyAddress());
         employee.setActive(
                 dto.getActive() != null ? dto.getActive() : employee.getActive());
+        employee.setEndDate(dto.getEndDate());
 
         // Update Company Details if present
         if (dto.getDesignation() != null || dto.getCorporateEmail() != null || dto.getOryfolksId() != null) {
@@ -516,6 +572,32 @@ public class EmployeeService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found"));
 
         try {
+            // 0. Capture a read-only archive snapshot BEFORE any rows are removed.
+            //    Uses denormalised strings so the record remains readable even after
+            //    the referenced department / reporting-manager rows are gone.
+            Optional<CompanyDetail> cd = companyDetailRepository.findByEmployee_Id(id);
+            DeletedEmployee snapshot = DeletedEmployee.builder()
+                    .originalEmployeeId(id)
+                    .firstName(employee.getFirstName())
+                    .middleName(employee.getMiddleName())
+                    .lastName(employee.getLastName())
+                    .email(employee.getEmail())
+                    .phoneNumber(employee.getPhoneNumber())
+                    .corporateId(cd.map(CompanyDetail::getOryfolksId).orElse(null))
+                    .corporateEmail(cd.map(CompanyDetail::getOryfolksMailId).orElse(null))
+                    .visionaiId(cd.map(CompanyDetail::getVisionaiId).orElse(null))
+                    .visionaiEmail(cd.map(CompanyDetail::getVisionaiMailId).orElse(null))
+                    .designation(cd.map(CompanyDetail::getDesignation).orElse(employee.getDesignation()))
+                    .joiningDate(cd.map(CompanyDetail::getJoiningDate).orElse(null))
+                    .hireDate(employee.getHireDate())
+                    .endDate(employee.getEndDate())
+                    .role(employee.getUser() != null && employee.getUser().getRole() != null
+                            ? employee.getUser().getRole().name() : null)
+                    .department(employee.getDepartment() != null ? employee.getDepartment().getName() : null)
+                    .clientProject(employee.getClientProject())
+                    .clientProjectId(employee.getClientProjectId())
+                    .build();
+            deletedEmployeeRepository.save(snapshot);
             // 1. Handle EmployeeReporting references (where id is manager/hr)
             // Subordinates' reporting manager set to null
             List<EmployeeReporting> subordinates = reportingRepository.findAllByReportingManager(employee);
@@ -609,6 +691,22 @@ public class EmployeeService {
                 leaveRepository.deleteAll(leaves);
             }
 
+            // 10.5  Delete client-project assignments and client timesheets
+            //        (both have non-nullable employee_id FKs — must be removed before
+            //         the employee row is deleted or the DB will throw a constraint violation).
+            List<ClientTimesheetWeek> clientWeeks = clientTimesheetWeekRepository.findByEmployeeIdOrderByWeekStartDateDesc(id);
+            if (clientWeeks != null && !clientWeeks.isEmpty()) {
+                clientTimesheetWeekRepository.deleteAll(clientWeeks);
+            }
+            List<ClientTimesheet> clientTimesheets = clientTimesheetRepository.findByEmployeeIdOrderByDateDesc(id);
+            if (clientTimesheets != null && !clientTimesheets.isEmpty()) {
+                clientTimesheetRepository.deleteAll(clientTimesheets);
+            }
+            List<ClientProjectAssignment> clientAssignments = clientProjectAssignmentRepository.findByEmployeeId(id);
+            if (clientAssignments != null && !clientAssignments.isEmpty()) {
+                clientProjectAssignmentRepository.deleteAll(clientAssignments);
+            }
+
             // 11. Delete linked user LAST (to avoid violating FK in other approvals before we cleared them)
             if (employee.getUser() != null) {
                 Long userId = employee.getUser().getId();
@@ -671,6 +769,7 @@ public class EmployeeService {
         dto.setEmergencyRelationship(employee.getEmergencyRelationship());
         dto.setEmergencyPhone(employee.getEmergencyPhone());
         dto.setActive(employee.getActive());
+        dto.setEndDate(employee.getEndDate());
         dto.setClientProject(employee.getClientProject());
         dto.setClientProjectId(employee.getClientProjectId());
         dto.setClientAssignmentDate(employee.getClientAssignmentDate());
@@ -789,6 +888,7 @@ public class EmployeeService {
         employee.setEmergencyRelationship(dto.getEmergencyRelationship());
         employee.setEmergencyPhone(dto.getEmergencyPhone());
         employee.setActive(dto.getActive() != null ? dto.getActive() : true);
+        employee.setEndDate(dto.getEndDate());
 
         /*
          * =========================
@@ -894,5 +994,36 @@ public class EmployeeService {
                 .fileSize(document.getFileSize())
                 .uploadedAt(document.getUploadedAt())
                 .build();
+    }
+
+    /**
+     * Generates a 10-character cryptographically secure temporary password.
+     * Contains at least one uppercase letter, one lowercase letter, one digit,
+     * and one special character (@#$%!). Excludes ambiguous glyphs (I, l, 1, 0, O).
+     */
+    private String generateSecureTemporaryPassword() {
+        final String upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+        final String lower = "abcdefghijkmnpqrstuvwxyz";
+        final String digits = "23456789";
+        final String special = "@#$%!";
+        final String all = upper + lower + digits + special;
+
+        SecureRandom random = new SecureRandom();
+        List<Character> chars = new ArrayList<>();
+        chars.add(upper.charAt(random.nextInt(upper.length())));
+        chars.add(lower.charAt(random.nextInt(lower.length())));
+        chars.add(digits.charAt(random.nextInt(digits.length())));
+        chars.add(special.charAt(random.nextInt(special.length())));
+
+        for (int i = 0; i < 6; i++) {
+            chars.add(all.charAt(random.nextInt(all.length())));
+        }
+
+        Collections.shuffle(chars, random);
+        StringBuilder sb = new StringBuilder();
+        for (char c : chars) {
+            sb.append(c);
+        }
+        return sb.toString();
     }
 }

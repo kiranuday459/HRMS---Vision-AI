@@ -28,6 +28,7 @@ export default function HrManagerTimesheets() {
     const [timesheets, setTimesheets] = useState([]);
     const [tsFilter, setTsFilter] = useState("");
     const [tsStatusFilter, setTsStatusFilter] = useState("All");
+    const [tsRoleFilter, setTsRoleFilter] = useState("ALL");
     const [managers, setManagers] = useState([]);
     const [tsSubView, setTsSubView] = useState('summary'); // 'summary' or 'grid'
     const [selectedWeek, setSelectedWeek] = useState(null);
@@ -411,7 +412,14 @@ export default function HrManagerTimesheets() {
                 (tsStatusFilter === "Pending" && (isPendingStatus(emp.status) || (emp.status || '').toUpperCase().includes('PENDING'))) ||
                 (tsStatusFilter === "Approved" && (emp.status || '').toUpperCase() === 'APPROVED') ||
                 (tsStatusFilter === "Rejected" && (emp.status || '').toUpperCase() === 'REJECTED');
-            return matchesSearch && matchesStatus;
+            const empRole = (profile?.role || emp.employeeRole || '').toUpperCase();
+            const isRm = empRole === 'REPORTING_MANAGER' || empRole === 'REPORTING_MANAGERS' || empRole === 'MANAGER';
+            const isHr = empRole === 'HR';
+            const matchesRole = tsRoleFilter === "ALL" ||
+                (tsRoleFilter === "HR" && isHr) ||
+                (tsRoleFilter === "REPORTING_MANAGERS" && isRm) ||
+                ((tsRoleFilter === "EMPLOYEES" || tsRoleFilter === "OTHERS") && !isRm && !isHr);
+            return matchesSearch && matchesStatus && matchesRole;
         });
         return { ...week, filteredEmployees };
     }).filter(week => week.filteredEmployees.length > 0);
@@ -430,125 +438,147 @@ export default function HrManagerTimesheets() {
                 hideLogout={true}
             />
 
-            <main className="flex-1 flex flex-col min-w-0">
-                <header className="sticky top-0 z-30 bg-white px-4 md:px-8 py-4 flex flex-wrap items-center justify-between shadow-sm border-b border-[#E3E8EF]">
-                    <div className="flex items-center gap-6">
-                        <div className="w-11 h-11 bg-[#F1EFE8] rounded-xl flex items-center justify-center border border-[#E3E8EF] shadow-sm overflow-hidden">
-                            <svg
-                                className="w-7 h-7 text-[#5F5E5A]"
-                                viewBox="0 0 24 24"
-                                fill="currentColor"
-                            >
-                                <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
-                            </svg>
-                        </div>
-                        <div>
-                            <h1 className="text-[16px] font-medium text-brand-text tracking-tight leading-tight">
-                                {ribbonTitle}
-                            </h1>
-                            <p className="text-[12px] text-brand-text-secondary mt-0.5">
-                                {ribbonRoleLabel}{ribbonRoleLabel && ribbonName ? " · " : ""}{ribbonName}
-                            </p>
-                        </div>
-                    </div>
-                    <div className="flex items-center gap-3 relative" id="profile-dropdown-container">
-                        <NotificationComponent />
-                        <button
-                            onClick={() => setIsProfileDropdownOpen(!isProfileDropdownOpen)}
-                            className="w-10 h-10 rounded-full border-2 border-brand-blue/10 overflow-hidden cursor-pointer hover:scale-105 active:scale-95 transition-all shadow-md flex items-center justify-center bg-white p-0"
-                            title="View Profile"
-                        >
-                            {user.photoPath ? (
-                                <img src={user.photoPath} alt="Profile" className="w-full h-full object-cover" />
-                            ) : (
-                                <svg className="w-6 h-6 text-brand-text/20" viewBox="0 0 24 24" fill="currentColor">
+            <main className="flex-1 flex flex-col h-screen min-w-0 overflow-hidden">
+                {/* Standardized Header + Filter Bar (Fixed Top Section) */}
+                <div className="sticky top-0 z-30 bg-white border-b border-[#E3E8EF] shadow-sm shrink-0">
+                    <header className="px-4 md:px-8 py-4 flex flex-wrap items-center justify-between">
+                        <div className="flex items-center gap-6">
+                            <div className="w-11 h-11 bg-[#F1EFE8] rounded-xl flex items-center justify-center border border-[#E3E8EF] shadow-sm overflow-hidden">
+                                <svg
+                                    className="w-7 h-7 text-[#5F5E5A]"
+                                    viewBox="0 0 24 24"
+                                    fill="currentColor"
+                                >
                                     <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
                                 </svg>
-                            )}
-                        </button>
-
-                        {/* Dropdown Menu */}
-                        {isProfileDropdownOpen && (
-                            <div className="absolute right-0 top-full mt-2 w-48 bg-white rounded-2xl shadow-2xl border border-brand-blue/5 py-2 z-[100] animate-in fade-in zoom-in duration-200 origin-top-right">
-                                <button
-                                    onClick={() => {
-                                        navigate("/hr/profile");
-                                        setIsProfileDropdownOpen(false);
-                                    }}
-                                    className="w-full flex items-center gap-3 px-4 py-3 text-sm font-bold text-brand-text hover:bg-bg-slate transition-colors"
-                                >
-                                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                                        <circle cx="12" cy="7" r="4"></circle>
-                                    </svg>
-                                    My Profile
-                                </button>
-                                <div className="h-px bg-brand-blue/5 mx-2 my-1"></div>
-                                <button
-                                    onClick={() => {
-                                        setIsProfileDropdownOpen(false);
-                                        handleLogout();
-                                    }}
-                                    className="w-full flex items-center gap-3 px-4 py-3 text-sm font-bold text-red-500 hover:bg-red-50 transition-colors"
-                                >
-                                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-                                        <polyline points="16 17 21 12 16 7"></polyline>
-                                        <line x1="21" y1="12" x2="9" y2="12"></line>
-                                    </svg>
-                                    Logout
-                                </button>
                             </div>
-                        )}
-                    </div>
-                </header>
+                            <div>
+                                <h1 className="text-[16px] font-medium text-brand-text tracking-tight leading-tight">
+                                    {ribbonTitle}
+                                </h1>
+                                <p className="text-[12px] text-brand-text-secondary mt-0.5 break-words">
+                                    {ribbonRoleLabel}{ribbonRoleLabel && ribbonName ? " · " : ""}{ribbonName}
+                                </p>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-3 relative" id="profile-dropdown-container">
+                            <NotificationComponent />
+                            <button
+                                onClick={() => setIsProfileDropdownOpen(!isProfileDropdownOpen)}
+                                className="w-10 h-10 rounded-full border-2 border-brand-blue/10 overflow-hidden cursor-pointer hover:scale-105 active:scale-95 transition-all shadow-md flex items-center justify-center bg-white p-0"
+                                title="View Profile"
+                            >
+                                {user.photoPath ? (
+                                    <img src={user.photoPath} alt="Profile" className="w-full h-full object-cover" />
+                                ) : (
+                                    <svg className="w-6 h-6 text-brand-text/20" viewBox="0 0 24 24" fill="currentColor">
+                                        <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
+                                    </svg>
+                                )}
+                            </button>
 
+                            {/* Dropdown Menu */}
+                            {isProfileDropdownOpen && (
+                                <div className="absolute right-0 top-full mt-2 w-48 bg-white rounded-2xl shadow-2xl border border-brand-blue/5 py-2 z-[100] animate-in fade-in zoom-in duration-200 origin-top-right">
+                                    <button
+                                        onClick={() => {
+                                            navigate("/hr/profile");
+                                            setIsProfileDropdownOpen(false);
+                                        }}
+                                        className="w-full flex items-center gap-3 px-4 py-3 text-sm font-bold text-brand-text hover:bg-bg-slate transition-colors"
+                                    >
+                                        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                                            <circle cx="12" cy="7" r="4"></circle>
+                                        </svg>
+                                        My Profile
+                                    </button>
+                                    <div className="h-px bg-brand-blue/5 mx-2 my-1"></div>
+                                    <button
+                                        onClick={() => {
+                                            setIsProfileDropdownOpen(false);
+                                            handleLogout();
+                                        }}
+                                        className="w-full flex items-center gap-3 px-4 py-3 text-sm font-bold text-red-500 hover:bg-red-50 transition-colors"
+                                    >
+                                        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                                            <polyline points="16 17 21 12 16 7"></polyline>
+                                            <line x1="21" y1="12" x2="9" y2="12"></line>
+                                        </svg>
+                                        Logout
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    </header>
 
-                <div className="flex-1 p-4 md:py-2 md:px-10">
-                    <div className="max-w-[1200px] mx-auto animate-in fade-in slide-in-from-bottom-4 duration-500">
-                        {tsSubView === 'summary' ? (
-                            <>
-                                <div className="bg-white rounded-[24px] p-4 shadow-xl border border-brand-blue/5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-8">
-                                    <div className="relative flex-1 min-w-[280px]">
-                                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-brand-text/20" size={16} />
+                    {tsSubView === 'summary' && (
+                        <div className="px-4 md:px-8 pb-3 pt-1 border-t border-brand-blue/5 bg-bg-slate/30">
+                            <div className="max-w-[1200px] mx-auto">
+                                <div className="bg-white rounded-[24px] p-2.5 shadow-md border border-brand-blue/5 flex flex-nowrap items-center gap-2.5 overflow-x-auto custom-scrollbar">
+                                    <div className="relative w-44 sm:w-52 md:w-56 shrink-0">
+                                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-text/20" size={14} />
                                         <input
                                             type="text"
                                             placeholder="Search by manager name, ID or office..."
                                             value={tsFilter}
                                             onChange={(e) => setTsFilter(e.target.value)}
-                                            className="w-full pl-12 pr-4 py-3 bg-bg-slate/50 border border-brand-blue/5 rounded-2xl text-[11px] font-bold outline-none focus:border-brand-blue-dark/20 transition-all placeholder:text-brand-text/20"
+                                            className="w-full pl-9 pr-3 py-2 bg-bg-slate/50 border border-brand-blue/5 rounded-2xl text-[11px] font-bold outline-none focus:border-brand-blue-dark/20 transition-all placeholder:text-brand-text/20"
                                         />
                                     </div>
 
-                                    <div className="flex flex-wrap items-center gap-3">
-                                        <div className="flex items-center gap-2">
-                                            <label htmlFor="hr-status-filter" className="text-[10px] font-black uppercase tracking-[0.2em] text-brand-text/50">Status</label>
-                                            <select
-                                                id="hr-status-filter"
-                                                value={tsStatusFilter}
-                                                onChange={(e) => setTsStatusFilter(e.target.value)}
-                                                className="h-10 rounded-2xl border border-brand-blue/10 bg-white px-3 text-[11px] font-bold text-brand-text outline-none focus:ring-2 focus:ring-brand-blue/10"
-                                            >
-                                                <option>All</option>
-                                                <option>Pending</option>
-                                                <option>Approved</option>
-                                                <option>Rejected</option>
-                                            </select>
-                                        </div>
-                                        <div className="h-10 px-4 flex items-center justify-center bg-brand-blue/5 border border-brand-blue/10 rounded-2xl shadow-sm text-brand-blue-dark text-[11px] font-black uppercase tracking-wider whitespace-nowrap">
-                                            TOTAL {totalFilteredCount}
-                                        </div>
-                                        <button
-                                            onClick={() => setIsDownloadModalOpen(true)}
-                                            className="bg-brand-blue-dark text-white px-4 py-3 rounded-2xl shadow-xl shadow-brand-blue/10 active:scale-95 transition-all flex items-center gap-2 font-black text-[10px] uppercase tracking-widest hover:brightness-110 shrink-0"
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                        <label htmlFor="hr-ts-role-filter" className="text-[10px] font-black uppercase tracking-[0.15em] text-brand-text/50">Roles</label>
+                                        <select
+                                            id="hr-ts-role-filter"
+                                            value={tsRoleFilter}
+                                            onChange={(e) => setTsRoleFilter(e.target.value)}
+                                            className="h-9 rounded-2xl border border-brand-blue/10 bg-white px-3 text-[11px] font-bold text-brand-text outline-none focus:ring-2 focus:ring-brand-blue/10 cursor-pointer shadow-sm hover:border-brand-blue/30 transition-all"
                                         >
-                                            <Download size={14} />
-                                            Download Timesheet
-                                        </button>
+                                            <option value="ALL">All</option>
+                                            <option value="EMPLOYEES">Employees</option>
+                                            <option value="REPORTING_MANAGERS">Reporting Managers</option>
+                                            <option value="HR">HR</option>
+                                        </select>
                                     </div>
-                                </div>
 
-                                <div className="space-y-8">
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                        <label htmlFor="hr-status-filter" className="text-[10px] font-black uppercase tracking-[0.15em] text-brand-text/50">Status</label>
+                                        <select
+                                            id="hr-status-filter"
+                                            value={tsStatusFilter}
+                                            onChange={(e) => setTsStatusFilter(e.target.value)}
+                                            className="h-9 rounded-2xl border border-brand-blue/10 bg-white px-3 text-[11px] font-bold text-brand-text outline-none focus:ring-2 focus:ring-brand-blue/10 cursor-pointer shadow-sm hover:border-brand-blue/30 transition-all"
+                                        >
+                                            <option>All</option>
+                                            <option>Pending</option>
+                                            <option>Approved</option>
+                                            <option>Rejected</option>
+                                        </select>
+                                    </div>
+
+                                    <div className="h-9 px-3.5 flex items-center justify-center bg-brand-blue/5 border border-brand-blue/10 rounded-2xl shadow-sm text-brand-blue-dark text-[11px] font-black uppercase tracking-wider shrink-0 whitespace-nowrap">
+                                        TOTAL {totalFilteredCount}
+                                    </div>
+
+                                    <button
+                                        onClick={() => setIsDownloadModalOpen(true)}
+                                        className="h-9 bg-brand-blue-dark text-white px-4 rounded-2xl shadow-xl shadow-brand-blue/10 active:scale-95 transition-all flex items-center gap-2 font-black text-[10px] uppercase tracking-widest hover:brightness-110 shrink-0 whitespace-nowrap ml-auto"
+                                    >
+                                        <Download size={14} />
+                                        DOWNLOAD TIMESHEET
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+
+                <div className="flex-1 p-4 md:py-6 md:px-10 overflow-y-auto">
+                    <div className="max-w-[1200px] mx-auto animate-in fade-in slide-in-from-bottom-4 duration-500">
+                        {tsSubView === 'summary' ? (
+                            <div className="space-y-8">
                                     {loading ? (
                                         <div className="py-20 flex flex-col items-center justify-center space-y-4 bg-white rounded-[32px] border border-brand-blue/5 shadow-sm">
                                             <div className="w-12 h-12 border-4 border-brand-blue border-t-transparent rounded-full animate-spin" />
@@ -579,11 +609,13 @@ export default function HrManagerTimesheets() {
                                                             <div
                                                                 key={eIdx}
                                                                 onClick={() => {
+                                                                    const profile = employees.find(e => String(e.id) === String(emp.employeeId) || e.id === emp.employeeId);
                                                                     setSelectedWeek({
                                                                         ...week,
                                                                         entries: emp.entries,
                                                                         status: emp.status,
                                                                         employeeId: emp.employeeId,
+                                                                        employeeOfficeId: profile?.oryfolksId || emp.employeeId,
                                                                         employeeName: emp.employeeName,
                                                                         employeeStatus: emp.employeeStatus,
                                                                         startDate: week.startDateStr,
@@ -600,8 +632,8 @@ export default function HrManagerTimesheets() {
                                                                 <div className="flex-1">
                                                                     <div className="flex items-center gap-2">
                                                                         <h4 className={`font-black text-sm uppercase tracking-tight ${isDisabled ? 'text-brand-text/40' : 'text-brand-text'}`}>{emp.employeeName}</h4>
-                                                                        <span className="text-[10px] font-bold text-brand-text/20 uppercase tracking-widest">ID: {(() => {
-                                                                            const profile = employees.find(e => String(e.id) === String(emp.employeeId));
+                                                                        <span className="text-[10px] font-bold text-brand-text/25 tracking-widest">ID: {(() => {
+                                                                            const profile = employees.find(e => String(e.id) === String(emp.employeeId) || e.id === emp.employeeId);
                                                                             return profile?.oryfolksId || emp.employeeId;
                                                                         })()}</span>
                                                                         {isDisabled && (
@@ -646,7 +678,6 @@ export default function HrManagerTimesheets() {
                                             ))
                                     )}
                                 </div>
-                            </>
                         ) : (
                             <div className="flex flex-col gap-6">
                                 <WeeklyTimesheetGrid

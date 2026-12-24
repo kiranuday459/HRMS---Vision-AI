@@ -32,6 +32,7 @@ public class Timesheet {
     private String notes;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "status", length = 50)
     private TimesheetStatus status = TimesheetStatus.PENDING_RM_APPROVAL;
 
     private String managerComments;
@@ -63,6 +64,7 @@ public class Timesheet {
 
     private LocalDateTime adminApprovedAt;
 
+    @Column(columnDefinition = "TEXT")
     private String rejectionReason;
     private String rejectedByRole; // RM, HR, ADMIN
     private LocalDateTime rejectedAt;
